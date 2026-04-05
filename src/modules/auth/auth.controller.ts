@@ -4,22 +4,7 @@ import { asyncHandler } from "@/utils/async-handler";
 import { sendSuccess, sendNoContent } from "@/utils/api-response";
 import { RegisterBody, LoginBody } from "./auth.validation";
 import { REFRESH_TOKEN_COOKIE } from "./auth.types";
-import { COOKIE_SECURE, JWT_REFRESH_EXPIRY } from "@/constants";
-
-/**
- * Shared cookie options for the HttpOnly refresh token cookie.
- *
- * - httpOnly  → JS cannot read it (XSS protection)
- * - secure    → HTTPS only in production
- * - sameSite  → "strict" blocks cross-site requests (CSRF protection)
- * - maxAge    → matches the DB token expiry (7 days)
- */
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: COOKIE_SECURE,
-  sameSite: "strict" as const,
-  maxAge: JWT_REFRESH_EXPIRY,
-};
+import { REFRESH_COOKIE_OPTIONS } from "@/constants";
 
 /**
  * Auth Controller Class

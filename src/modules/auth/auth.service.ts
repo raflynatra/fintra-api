@@ -12,7 +12,11 @@ import {
   AppJWTPayload,
   RefreshTokenResponse,
 } from "./auth.types";
-import { JWT_SECRET, JWT_ACCESS_EXPIRY, JWT_REFRESH_EXPIRY } from "@/constants";
+import {
+  JWT_SECRET,
+  JWT_ACCESS_EXPIRY,
+  JWT_REFRESH_EXPIRY_MS,
+} from "@/constants";
 import { formatUserDates } from "./auth.utils";
 import { UserRepository } from "../user/user.repository";
 import { AuthRepository } from "./auth.repository";
@@ -101,6 +105,8 @@ export class AuthService {
         logWarn("Login failed: Invalid password", { email: data.email });
         throw new AuthenticationError("Invalid email or password");
       }
+
+      await this.authRepo.deleteExpired(user.id);
 
       const token = this.generateToken({
         id: user.id,
@@ -209,7 +215,7 @@ export class AuthService {
    */
   private async createRefreshToken(userId: string): Promise<string> {
     const rawToken = crypto.randomBytes(64).toString("hex"); // 128 char hex string
-    const expiresAt = new Date(Date.now() + JWT_REFRESH_EXPIRY);
+    const expiresAt = new Date(Date.now() + JWT_REFRESH_EXPIRY_MS);
     await this.authRepo.createRefreshToken(userId, rawToken, expiresAt);
     return rawToken;
   }

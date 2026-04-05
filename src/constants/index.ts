@@ -10,6 +10,8 @@ export const JWT_REFRESH_SECRET =
 export const JWT_ACCESS_EXPIRY = Number(process.env.JWT_ACCESS_EXPIRY) || 900;
 export const JWT_REFRESH_EXPIRY =
   Number(process.env.JWT_REFRESH_EXPIRY) || 604800;
+export const JWT_REFRESH_EXPIRY_MS =
+  (Number(process.env.JWT_REFRESH_EXPIRY) || 604800) * 1000;
 
 export const RATE_LIMIT = {
   LOGIN: {
@@ -39,6 +41,21 @@ export const CORS_OPTIONS = {
   optionsSuccessStatus: 200,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
   allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+/**
+ * Shared cookie options for the HttpOnly refresh token cookie.
+ *
+ * - httpOnly  → JS cannot read it (XSS protection)
+ * - secure    → HTTPS only in production
+ * - sameSite  → "strict" blocks cross-site requests (CSRF protection)
+ * - maxAge    → matches the DB token expiry (7 days)
+ */
+export const REFRESH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: COOKIE_SECURE,
+  sameSite: "strict" as const,
+  maxAge: JWT_REFRESH_EXPIRY,
 };
 
 export const PAGINATION = {

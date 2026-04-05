@@ -8,6 +8,7 @@ import {
   logoutValidation,
 } from "./auth.validation";
 import {
+  authenticate,
   loginRateLimiter,
   refreshRateLimiter,
   registerRateLimiter,
@@ -38,6 +39,11 @@ router.post(
   authController.refresh,
 );
 
-router.post("/logout", validate(logoutValidation), authController.logout);
+router.post(
+  "/logout",
+  authenticate,
+  validate(logoutValidation),
+  authController.logout,
+);
 
 export { router as authRouter };

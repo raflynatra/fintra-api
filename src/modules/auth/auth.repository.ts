@@ -77,4 +77,16 @@ export class AuthRepository {
 
     await pool.query(query, [userId]);
   }
+
+  /**
+   * Delete expired refresh token.
+   *
+   * @param userId - Target user
+   */
+  async deleteExpired(userId: string): Promise<void> {
+    const query = `DELETE FROM refresh_tokens 
+     WHERE user_id = $1 AND (revoked = TRUE OR expires_at < NOW())`;
+
+    await pool.query(query, [userId]);
+  }
 }

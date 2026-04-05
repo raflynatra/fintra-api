@@ -21,14 +21,17 @@ export const validate = (schema: ZodSchema) => {
         body: req.body,
         params: req.params,
         query: req.query,
+        cookies: req.cookies,
       });
 
       next();
     } catch (error) {
       if (error instanceof ZodError) {
         const details = error.issues.map((issue) => {
-          const field = issue.path.slice(1).join(".") || "body";
-          console.log({ field });
+          const field =
+            issue.path.length > 1
+              ? issue.path.slice(1).join(".") || "body"
+              : issue.path;
           const message =
             issue.code === "invalid_type" && issue.input === undefined
               ? `${field} is required`

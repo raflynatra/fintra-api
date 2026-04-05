@@ -73,13 +73,13 @@ export const loginRateLimiter = rateLimit({
   max: RATE_LIMIT.LOGIN.MAX_ATTEMPTS,
   standardHeaders: true,
   legacyHeaders: false,
-  skipSuccessfulRequests: true, // Only count failed attempts
+  skipSuccessfulRequests: true,
   handler: (req: Request, res: Response) => {
     rateLimitHandler(
       req,
       res,
       "Too many login attempts. Please try again after 15 minutes.",
-      15 * 60, // seconds
+      15 * 60,
     );
   },
 });
