@@ -1,22 +1,26 @@
 services:
   # The Express API
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
     ports:
-      - "${API_PORT}:3000" # host:container — container always exposes 3000
+      - "${API_PORT}:8000" # host:container — container always exposes 3000
     env_file:
       - .env
+    environment:
+      NODE_ENV: development
     volumes:
       - .:/usr/src/app
       - /usr/src/app/node_modules
     depends_on:
       db:
         condition: service_healthy # wait for postgres to be ready, not just started
-    restart: always
+    restart: unless-stopped
 
   # The PostgreSQL Database
   db:
-    image: postgres:16
+    image: postgres:16-alpine
     restart: always
     env_file:
       - .env

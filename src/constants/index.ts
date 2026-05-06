@@ -24,7 +24,7 @@ export const RATE_LIMIT = {
   },
   REFRESH: {
     WINDOW_MS: 15 * 60 * 1000, // 15 minutes
-    MAX_ATTEMPTS: 10,
+    MAX_ATTEMPTS: 100,
   },
   GENERAL: {
     WINDOW_MS: 15 * 60 * 1000, // 15 minutes
@@ -63,8 +63,9 @@ export const PAGINATION = {
   DEFAULT_LIMIT: 10,
   MAX_LIMIT: 100,
 };
+
 export const APP = {
   NAME: "Fintra API",
-  VERSION: "3.0.0",
+  VERSION: "1.0.0",
   DESCRIPTION: "Personal Finance Tracker API",
 };
