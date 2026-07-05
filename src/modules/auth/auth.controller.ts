@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { AuthService } from "./auth.service";
+import { logWarn } from "@/configs";
 import { asyncHandler, sendSuccess, sendNoContent } from "@/utils";
 import { RegisterBody, LoginBody, ChangePasswordBody } from "./auth.validation";
 import { REFRESH_TOKEN_COOKIE } from "./auth.types";
@@ -80,7 +81,15 @@ export class AuthController {
       req.cookies?.[REFRESH_TOKEN_COOKIE];
 
     if (rawRefreshToken) {
-      await this.authService.logout(rawRefreshToken).catch(() => {});
+      // Best-effort revoke: still clear the cookie even if the DB write fails,
+      // but log the failure instead of silently swallowing it.
+      try {
+        await this.authService.logout(rawRefreshToken);
+      } catch (error) {
+        logWarn("Logout: failed to revoke refresh token; clearing cookie anyway", {
+          error,
+        });
+      }
     }
 
     res.clearCookie(REFRESH_TOKEN_COOKIE, REFRESH_COOKIE_OPTIONS);

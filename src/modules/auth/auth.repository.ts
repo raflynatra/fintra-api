@@ -36,19 +36,19 @@ export class AuthRepository {
   }
 
   /**
-   * Find a valid (non-revoked, non-expired) token row by its raw value.
-   * Returns null if not found, expired, or already revoked.
+   * Find a refresh token row by its raw value, regardless of revoked/expired
+   * state. Returns null only if the token was never issued.
+   *
+   * The caller inspects `revoked`/`expires_at` so it can distinguish a normal
+   * expired/invalid token from reuse of an already-revoked token (theft signal).
    *
    * @param rawToken - Plaintext token from the client cookie
    */
-  async findValidRefreshToken(
+  async findRefreshTokenByRawValue(
     rawToken: string,
   ): Promise<RefreshTokenRow | null> {
     const tokenHash = this.hash(rawToken);
-    const query = `SELECT * FROM refresh_tokens
-       WHERE token_hash = $1
-         AND revoked = FALSE
-         AND expires_at > NOW()`;
+    const query = `SELECT * FROM refresh_tokens WHERE token_hash = $1`;
 
     const result = await pool.query<RefreshTokenRow>(query, [tokenHash]);
     return result.rows[0] ?? null;

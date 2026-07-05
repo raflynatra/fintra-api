@@ -139,10 +139,27 @@ export class AuthService {
   async refresh(rawRefreshToken: string): Promise<RefreshTokenResponse> {
     try {
       const tokenRow =
-        await this.authRepo.findValidRefreshToken(rawRefreshToken);
+        await this.authRepo.findRefreshTokenByRawValue(rawRefreshToken);
 
       if (!tokenRow) {
-        logWarn("Refresh failed: token not found, expired, or revoked");
+        logWarn("Refresh failed: token not found");
+        throw new AuthenticationError("Invalid or expired refresh token");
+      }
+
+      // Reuse detection: presenting an already-revoked token means two parties
+      // hold the same refresh token — a strong theft signal. Revoke every token
+      // for this user so both the attacker and the victim must re-authenticate.
+      if (tokenRow.revoked) {
+        logWarn(
+          "Refresh failed: revoked-token reuse detected, revoking all sessions",
+          { userId: tokenRow.user_id },
+        );
+        await this.authRepo.revokeAllRefreshToken(tokenRow.user_id);
+        throw new AuthenticationError("Invalid or expired refresh token");
+      }
+
+      if (tokenRow.expires_at.getTime() <= Date.now()) {
+        logWarn("Refresh failed: token expired");
         throw new AuthenticationError("Invalid or expired refresh token");
       }
 

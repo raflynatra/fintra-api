@@ -4,8 +4,21 @@ export { ErrorCode, ErrorCodeType } from "./error-codes";
 export const PORT = process.env.API_PORT || "3000";
 export const COOKIE_SECURE = process.env.NODE_ENV === "production";
 
-export const JWT_SECRET = process.env.JWT_SECRET_KEY ?? "";
-export const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET_KEY ?? "";
+/**
+ * Read a required environment variable, throwing at module load if it is
+ * missing or empty. This guarantees JWT secrets are never an empty string —
+ * an empty signing key would let anyone forge a valid token (OWASP A07).
+ */
+function requireEnv(key: string): string {
+  const value = process.env[key];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+  return value;
+}
+
+export const JWT_SECRET = requireEnv("JWT_SECRET_KEY");
+export const JWT_REFRESH_SECRET = requireEnv("JWT_REFRESH_SECRET_KEY");
 
 export const JWT_ACCESS_EXPIRY = Number(process.env.JWT_ACCESS_EXPIRY) || 900;
 export const JWT_REFRESH_EXPIRY =

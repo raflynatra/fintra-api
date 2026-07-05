@@ -1,10 +1,10 @@
-import dotenv from "dotenv";
+// Load environment variables before any other module reads process.env
+// (constants/configs are evaluated at import time and require the secrets).
+import "dotenv/config";
 import { createApp } from "./app";
 import { logInfo, logError, logWarn, validateEnvironment } from "./configs";
 import { testConnection, closeConnection } from "./configs/db";
 import { PORT, APP } from "./constants";
-
-dotenv.config();
 
 const GRACEFUL_SHUTDOWN_TIMEOUT_MS = 10_000;
 
