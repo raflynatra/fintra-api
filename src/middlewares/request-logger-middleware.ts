@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { logHttp } from "@/configs/logger";
+import { logHttp } from "@/configs";
 
 /**
  * HTTP request logging middleware
@@ -52,12 +52,13 @@ export const requestLogger = (
   next();
 };
 
+const SKIP_LOG_PATHS = ["/api/health", "/favicon.ico"];
+
 /**
  * Skip logging for specific paths (e.g., health checks)
  */
 export const shouldSkipLogging = (req: Request): boolean => {
-  const skipPaths = ["/health", "/favicon.ico"];
-  return skipPaths.includes(req.path);
+  return SKIP_LOG_PATHS.includes(req.path);
 };
 
 /**

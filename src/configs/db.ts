@@ -1,48 +1,40 @@
 import { Pool } from "pg";
+import { logInfo, logError, logWarn } from "./logger";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 
 const NODE_ENV = process.env.NODE_ENV || "development";
 
+const sslRejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false";
+
+if (NODE_ENV === "production" && !sslRejectUnauthorized) {
+  logWarn("DB_SSL_REJECT_UNAUTHORIZED is disabled — SSL certificate validation is off");
+}
+
 export const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl:
     NODE_ENV === "production"
-      ? {
-          rejectUnauthorized: false,
-        }
+      ? { rejectUnauthorized: sslRejectUnauthorized }
       : false,
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
 });
 
-/**
- * Handle pool errors
- * This catches errors on idle connections (e.g., network issues)
- * Without this handler, the app would crash on connection errors
- */
 pool.on("error", (err) => {
-  console.error("Unexpected error on idle database client", err);
+  logError("Unexpected error on idle database client", err);
 });
 
-/**
- * Handle successful connections
- * Useful for debugging connection issues
- */
 pool.on("connect", () => {
   if (NODE_ENV === "development") {
-    console.log("📦 Database connection established");
+    logInfo("Database connection established");
   }
 });
 
-/**
- * Handle connection removal from pool
- * Useful for monitoring pool health
- */
 pool.on("remove", () => {
   if (NODE_ENV === "development") {
-    console.log("🔌 Database connection removed from pool");
+    logInfo("Database connection removed from pool");
   }
 });
 
@@ -56,14 +48,11 @@ pool.on("remove", () => {
 export async function testConnection(): Promise<void> {
   try {
     const client = await pool.connect();
-
     await client.query("SELECT NOW()");
-
     client.release();
-
-    console.log("✅ Database connection test successful");
+    logInfo("Database connection test successful");
   } catch (error) {
-    console.error("❌ Database connection test failed:", error);
+    logError("Database connection test failed", error);
     throw error;
   }
 }
@@ -77,9 +66,9 @@ export async function testConnection(): Promise<void> {
 export async function closeConnection(): Promise<void> {
   try {
     await pool.end();
-    console.log("✅ All database connections closed");
+    logInfo("All database connections closed");
   } catch (error) {
-    console.error("❌ Error closing database connections:", error);
+    logError("Error closing database connections", error);
     throw error;
   }
 }

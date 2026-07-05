@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { HttpStatus } from "@/constants/http-status";
+import { HttpStatus } from "@/constants";
 
 export interface SuccessResponse<T = any> {
   success: true;

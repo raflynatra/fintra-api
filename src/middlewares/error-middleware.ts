@@ -1,9 +1,8 @@
 import { NextFunction, Response, Request } from "express";
-import { BaseError } from "@/error/custom-errors";
-import { sendError } from "@/utils/api-response";
-import { HttpStatus } from "@/constants/http-status";
-import { ErrorCode } from "@/constants/error-codes";
-import { logError, logWarn } from "@/configs/logger";
+import { BaseError } from "@/error";
+import { sendError } from "@/utils";
+import { HttpStatus, ErrorCode } from "@/constants";
+import { logError, logWarn } from "@/configs";
 
 /**
  * Global error handling middleware
@@ -85,13 +84,10 @@ export const errorMiddleware = (
     );
   }
 
-  // Handle database errors
-  if (
-    err.message?.includes("ECONNREFUSED") ||
-    err.message?.includes("connection")
-  ) {
+  // Handle database connection errors (Node.js errno)
+  const nodeError = err as NodeJS.ErrnoException;
+  if (nodeError.code === "ECONNREFUSED") {
     logError("Database connection failed", err, errorContext);
-
     return sendError(
       res,
       ErrorCode.DB_CONNECTION_ERROR,
@@ -101,20 +97,33 @@ export const errorMiddleware = (
     );
   }
 
-  // Handle PostgreSQL unique constraint violations
-  if (
-    err.message?.includes("unique constraint") ||
-    err.message?.includes("duplicate key")
-  ) {
-    logWarn("Database constraint violation", {
+  // Handle PostgreSQL constraint errors (pg error codes)
+  const pgError = err as { code?: string };
+  if (pgError.code === "23505") {
+    // unique_violation
+    logWarn("Database unique constraint violation", {
       ...errorContext,
       error: err.message,
     });
-
     return sendError(
       res,
       ErrorCode.DB_CONSTRAINT_VIOLATION,
       "Resource already exists",
+      HttpStatus.CONFLICT,
+      undefined,
+    );
+  }
+
+  if (pgError.code === "23502") {
+    // not_null_violation
+    logWarn("Database not-null constraint violation", {
+      ...errorContext,
+      error: err.message,
+    });
+    return sendError(
+      res,
+      ErrorCode.DB_CONSTRAINT_VIOLATION,
+      "Required field is missing",
       HttpStatus.CONFLICT,
       undefined,
     );

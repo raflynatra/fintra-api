@@ -4,9 +4,9 @@ export { ErrorCode, ErrorCodeType } from "./error-codes";
 export const PORT = process.env.API_PORT || "3000";
 export const COOKIE_SECURE = process.env.NODE_ENV === "production";
 
-export const JWT_SECRET = process.env.JWT_SECRET_KEY || "defaultkey";
-export const JWT_REFRESH_SECRET =
-  process.env.JWT_REFRESH_SECRET_KEY || "defaultkey";
+export const JWT_SECRET = process.env.JWT_SECRET_KEY ?? "";
+export const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET_KEY ?? "";
+
 export const JWT_ACCESS_EXPIRY = Number(process.env.JWT_ACCESS_EXPIRY) || 900;
 export const JWT_REFRESH_EXPIRY =
   Number(process.env.JWT_REFRESH_EXPIRY) || 604800;
@@ -55,7 +55,7 @@ export const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: COOKIE_SECURE,
   sameSite: "strict" as const,
-  maxAge: JWT_REFRESH_EXPIRY,
+  maxAge: JWT_REFRESH_EXPIRY_MS,
 };
 
 export const PAGINATION = {

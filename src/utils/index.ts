@@ -23,17 +23,21 @@ export {
   type PaginationMetadata,
 } from "./api-response";
 
-/**
- * Async handler wrapper
- * Wraps async route handlers to automatically catch errors
- */
-export { asyncHandler, type AsyncRequestHandler } from "./async-handler";
+export {
+  asyncHandler,
+  resolveParam,
+  type AsyncRequestHandler,
+} from "./express-helpers";
 
 /**
  * Validation and sanitization helpers
  * For quick validation checks in business logic
  */
 export {
+  // Shared Zod field schemas
+  emailFieldSchema,
+  passwordFieldSchema,
+
   // Validation checks
   isValidEmail,
   isValidUUID,

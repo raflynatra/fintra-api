@@ -60,8 +60,13 @@ export { DatabaseError, DatabaseConnectionError } from "./custom-errors";
  *
  * - NotFoundError: Resource doesn't exist
  * - ConflictError: Resource state conflicts with operation
+ * - TransactionNotFoundError: Transaction resource doesn't exist
  */
-export { NotFoundError, ConflictError } from "./custom-errors";
+export {
+  NotFoundError,
+  ConflictError,
+  TransactionNotFoundError,
+} from "./custom-errors";
 
 /**
  * Rate limiting error

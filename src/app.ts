@@ -39,9 +39,10 @@ export function createApp(): Express {
       },
     }),
   );
+  const BODY_PARSER_LIMIT = "10mb";
   app.use(cors(CORS_OPTIONS));
-  app.use(express.json({ limit: "10mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+  app.use(express.json({ limit: BODY_PARSER_LIMIT }));
+  app.use(express.urlencoded({ extended: true, limit: BODY_PARSER_LIMIT }));
   app.use(cookieParser());
 
   if (process.env.NODE_ENV === "production") {

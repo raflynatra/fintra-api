@@ -1,15 +1,9 @@
 import { z } from "zod";
+import { emailFieldSchema } from "@/utils";
 
 const userIdSchema = z
   .uuid("Invalid user ID format")
   .min(1, "User ID is required");
-
-const emailSchema = z
-  .email("Invalid email format")
-  .min(1)
-  .max(255, "Email must not exceed 255 characters")
-  .toLowerCase()
-  .trim();
 
 const nameSchema = z
   .string({
@@ -28,7 +22,7 @@ export const getUserSchema = z.object({
 export const createUserSchema = z.object({
   body: z.object({
     name: nameSchema,
-    email: emailSchema,
+    email: emailFieldSchema,
   }),
 });
 
@@ -38,7 +32,7 @@ export const updateUserSchema = z.object({
   }),
   body: z.object({
     name: nameSchema,
-    email: emailSchema.optional(),
+    email: emailFieldSchema.optional(),
   }),
 });
 

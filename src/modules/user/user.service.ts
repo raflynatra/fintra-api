@@ -5,8 +5,8 @@ import {
   ValidationError,
   InternalServerError,
   UserAlreadyExistsError,
-} from "@/error/custom-errors";
-import { logWarn, logError } from "@/configs/logger";
+} from "@/error";
+import { logWarn, logError } from "@/configs";
 import { CreateUserRequest, UpdateUserRequest } from "./user.types";
 import { generatePassword } from "@/utils";
 import bcrypt from "bcrypt";

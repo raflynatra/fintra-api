@@ -1,10 +1,9 @@
 import { Response, NextFunction, Request } from "express";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
-import { TokenMissingError, TokenInvalidError } from "@/error/custom-errors";
-import { sendError } from "@/utils/api-response";
-import { HttpStatus } from "@/constants/http-status";
-import { ErrorCode } from "@/constants/error-codes";
+import { TokenMissingError, TokenInvalidError } from "@/error";
+import { sendError } from "@/utils";
+import { HttpStatus, ErrorCode } from "@/constants";
 import { AppJWTPayload } from "@/modules/auth/auth.types";
 import { JWT_SECRET, RATE_LIMIT } from "@/constants";
 
@@ -18,13 +17,14 @@ export const authenticate = async (
   next: NextFunction,
 ) => {
   try {
+    const BEARER_PREFIX = "Bearer ";
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
       throw new TokenMissingError();
     }
 
-    const token = authHeader.substring(7); // Remove "Bearer " prefix
+    const token = authHeader.substring(BEARER_PREFIX.length);
 
     try {
       const decoded = jwt.verify(token, JWT_SECRET) as AppJWTPayload;

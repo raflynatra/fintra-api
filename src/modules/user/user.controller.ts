@@ -1,7 +1,6 @@
 import { Response, Request } from "express";
 import { UserService } from "./user.service";
-import { asyncHandler } from "@/utils/async-handler";
-import { sendSuccess, sendNoContent, sendCreated } from "@/utils/api-response";
+import { asyncHandler, resolveParam, sendSuccess, sendNoContent, sendCreated } from "@/utils";
 import { CreateUserRequest, UpdateUserRequest } from "./user.types";
 
 export class UserController {
@@ -18,9 +17,7 @@ export class UserController {
   });
 
   get = asyncHandler(async (req: Request, res: Response) => {
-    const { id } = req.params;
-
-    const user = await this.userService.get(Array.isArray(id) ? id[0] : id);
+    const user = await this.userService.get(resolveParam(req.params.id));
 
     return sendSuccess(res, user);
   });
@@ -34,18 +31,15 @@ export class UserController {
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { id } = req.params;
-
     const request = req.body as UpdateUserRequest;
-    await this.userService.update(Array.isArray(id) ? id[0] : id, request);
+
+    await this.userService.update(resolveParam(req.params.id), request);
 
     return sendSuccess(res, null, "User updated successfully");
   });
 
   delete = asyncHandler(async (req: Request, res: Response) => {
-    const { id } = req.params;
-
-    await this.userService.delete(Array.isArray(id) ? id[0] : id);
+    await this.userService.delete(resolveParam(req.params.id));
 
     return sendNoContent(res);
   });

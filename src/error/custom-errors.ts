@@ -1,5 +1,4 @@
-import { HttpStatus } from "@/constants/http-status";
-import { ErrorCode, ErrorCodeType } from "@/constants/error-codes";
+import { HttpStatus, ErrorCode, ErrorCodeType } from "@/constants";
 export interface ErrorDetails {
   field?: string; // Field name that caused the error
   value?: any; // The invalid value (sanitized)
@@ -266,6 +265,24 @@ export class DatabaseConnectionError extends BaseError {
       ErrorCode.DB_CONNECTION_ERROR,
       undefined,
       false, // Not operational - indicates a system error
+    );
+  }
+}
+
+/**
+ * Transaction not found error
+ * Use when the requested transaction doesn't exist or belongs to another user
+ *
+ * Status: 404 Not Found
+ * Code: TRANSACTION_NOT_FOUND
+ */
+export class TransactionNotFoundError extends BaseError {
+  constructor(message = "Transaction not found", details?: ErrorDetails[]) {
+    super(
+      message,
+      HttpStatus.NOT_FOUND,
+      ErrorCode.TRANSACTION_NOT_FOUND,
+      details,
     );
   }
 }

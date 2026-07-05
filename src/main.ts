@@ -1,13 +1,17 @@
 import dotenv from "dotenv";
 import { createApp } from "./app";
-import { logInfo, logError, logWarn } from "./configs/logger";
+import { logInfo, logError, logWarn, validateEnvironment } from "./configs";
 import { testConnection, closeConnection } from "./configs/db";
 import { PORT, APP } from "./constants";
 
 dotenv.config();
 
+const GRACEFUL_SHUTDOWN_TIMEOUT_MS = 10_000;
+
 async function startServer(): Promise<void> {
   try {
+    validateEnvironment();
+
     logInfo("Testing database connection...");
 
     try {
@@ -25,29 +29,13 @@ async function startServer(): Promise<void> {
     logInfo(`Starting ${APP.NAME} v${APP.VERSION}...`);
 
     const server = app.listen(PORT, () => {
-      logInfo(`🚀 ${APP.NAME} is running!`, {
+      logInfo(`${APP.NAME} is running`, {
         port: PORT,
         environment: process.env.NODE_ENV || "development",
         nodeVersion: process.version,
         url: `http://localhost:${PORT}`,
-        healthCheck: `http://localhost:${PORT}/health`,
-        apiDocs: "See docs/TRANSACTION_API.md for API documentation",
+        healthCheck: `http://localhost:${PORT}/api/health`,
       });
-
-      if (process.env.NODE_ENV !== "production") {
-        console.log("\n");
-        console.log("================================================");
-        console.log(`  ${APP.NAME} v${APP.VERSION}`);
-        console.log("================================================");
-        console.log(`  Server URL:     http://localhost:${PORT}`);
-        console.log(`  Health Check:   http://localhost:${PORT}/health`);
-        console.log(
-          `  Environment:    ${process.env.NODE_ENV || "development"}`,
-        );
-        console.log(`  Node Version:   ${process.version}`);
-        console.log("================================================");
-        console.log("\n");
-      }
     });
 
     /**
@@ -84,7 +72,7 @@ async function startServer(): Promise<void> {
       setTimeout(() => {
         logError("Graceful shutdown timeout. Forcing exit...");
         process.exit(1);
-      }, 10000);
+      }, GRACEFUL_SHUTDOWN_TIMEOUT_MS);
     };
 
     process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
