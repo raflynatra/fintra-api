@@ -1,4 +1,5 @@
-import { pool } from "@/configs/db";
+import { pool } from "@/configs";
+import { ValidationError } from "@/error";
 import {
   CreateUserRequest,
   UpdateUserRequest,
@@ -50,7 +51,7 @@ export class UserRepository {
       email,
     ]);
 
-    return result.rows[0] || null;
+    return result.rows[0] ?? null;
   }
 
   /**
@@ -70,7 +71,28 @@ export class UserRepository {
 
     const result = await pool.query<UserDatabaseRow>(query, [email]);
 
-    return result.rows[0] || null;
+    return result.rows[0] ?? null;
+  }
+
+  async findByIdWithPassword(id: string): Promise<UserDatabaseRow | null> {
+    const query = `
+      SELECT id, email, name, password, status, created_at, updated_at
+      FROM users
+      WHERE id = $1 AND status = '1'
+    `;
+
+    const result = await pool.query<UserDatabaseRow>(query, [id]);
+
+    return result.rows[0] ?? null;
+  }
+
+  async updatePassword(id: string, hashedPassword: string): Promise<void> {
+    const query = `
+      UPDATE users SET password = $1, updated_at = NOW()
+      WHERE id = $2
+    `;
+
+    await pool.query(query, [hashedPassword, id]);
   }
 
   /**
@@ -128,7 +150,7 @@ export class UserRepository {
     }
 
     if (fields.length === 0) {
-      throw new Error("No fields to update");
+      throw new ValidationError("No fields provided for update");
     }
 
     const query = `
@@ -153,7 +175,7 @@ export class UserRepository {
   }
 
   async delete(id: string): Promise<Omit<UserDatabaseRow, "password">> {
-    if (!id) throw new Error("No fields to push");
+    if (!id) throw new ValidationError("User ID is required");
 
     const query = `
       UPDATE users

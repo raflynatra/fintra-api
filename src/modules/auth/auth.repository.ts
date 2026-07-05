@@ -1,4 +1,4 @@
-import pool from "@/configs/db";
+import { pool } from "@/configs";
 import crypto from "crypto";
 import { RefreshTokenRow } from "./auth.types";
 

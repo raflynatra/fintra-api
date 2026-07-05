@@ -1,8 +1,7 @@
 import { Request, Response } from "express";
 import { AuthService } from "./auth.service";
-import { asyncHandler } from "@/utils/async-handler";
-import { sendSuccess, sendNoContent } from "@/utils/api-response";
-import { RegisterBody, LoginBody } from "./auth.validation";
+import { asyncHandler, sendSuccess, sendNoContent } from "@/utils";
+import { RegisterBody, LoginBody, ChangePasswordBody } from "./auth.validation";
 import { REFRESH_TOKEN_COOKIE } from "./auth.types";
 import { REFRESH_COOKIE_OPTIONS } from "@/constants";
 
@@ -84,11 +83,23 @@ export class AuthController {
       await this.authService.logout(rawRefreshToken).catch(() => {});
     }
 
-    res.clearCookie(REFRESH_TOKEN_COOKIE, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
+    res.clearCookie(REFRESH_TOKEN_COOKIE, REFRESH_COOKIE_OPTIONS);
+
+    return sendNoContent(res);
+  });
+
+  /**
+   * PATCH /api/auth/password
+   * Changes the authenticated user's password and revokes all refresh tokens.
+   * The client must re-login after this operation.
+   */
+  changePassword = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.id;
+    const data = req.body as ChangePasswordBody;
+
+    await this.authService.changePassword(userId, data);
+
+    res.clearCookie(REFRESH_TOKEN_COOKIE, REFRESH_COOKIE_OPTIONS);
 
     return sendNoContent(res);
   });

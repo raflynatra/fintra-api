@@ -6,6 +6,7 @@ import {
   loginValidation,
   refreshValidation,
   logoutValidation,
+  changePasswordValidation,
 } from "./auth.validation";
 import {
   authenticate,
@@ -44,6 +45,13 @@ router.post(
   authenticate,
   validate(logoutValidation),
   authController.logout,
+);
+
+router.patch(
+  "/password",
+  authenticate,
+  validate(changePasswordValidation),
+  authController.changePassword,
 );
 
 export { router as authRouter };

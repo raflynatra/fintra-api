@@ -1,16 +1,14 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { logError, logWarn } from "@/configs/logger";
-import {
-  UserAlreadyExistsError,
-  AuthenticationError,
-} from "@/error/custom-errors";
+import { logError, logWarn } from "@/configs";
+import { UserAlreadyExistsError, AuthenticationError } from "@/error";
 import {
   RegisterRequest,
   LoginRequest,
   AuthResponse,
   AppJWTPayload,
   RefreshTokenResponse,
+  ChangePasswordRequest,
 } from "./auth.types";
 import {
   JWT_SECRET,
@@ -180,6 +178,50 @@ export class AuthService {
       await this.authRepo.revokeOneRefreshToken(rawRefreshToken);
     } catch (error) {
       logError("Logout failed", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Change a user's password. Revokes all refresh tokens after success
+   * so every other session must re-authenticate.
+   *
+   * @param userId - Authenticated user's ID (from JWT)
+   * @param data   - Current and new passwords
+   * @throws AuthenticationError if currentPassword does not match
+   */
+  async changePassword(
+    userId: string,
+    data: ChangePasswordRequest,
+  ): Promise<void> {
+    try {
+      const user = await this.userRepo.findByIdWithPassword(userId);
+
+      if (!user) {
+        throw new AuthenticationError("User not found");
+      }
+
+      const isCurrentPasswordValid = await bcrypt.compare(
+        data.currentPassword,
+        user.password,
+      );
+
+      if (!isCurrentPasswordValid) {
+        logWarn("Change password failed: incorrect current password", {
+          userId,
+        });
+        throw new AuthenticationError("Current password is incorrect");
+      }
+
+      const hashedNewPassword = await bcrypt.hash(
+        data.newPassword,
+        this.SALT_ROUNDS,
+      );
+
+      await this.userRepo.updatePassword(userId, hashedNewPassword);
+      await this.authRepo.revokeAllRefreshToken(userId);
+    } catch (error) {
+      logError("Change password failed", error, { userId });
       throw error;
     }
   }

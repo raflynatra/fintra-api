@@ -40,4 +40,9 @@ export interface RefreshTokenResponse {
   refreshToken: string;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export const REFRESH_TOKEN_COOKIE = "refresh_token" as const;
