@@ -2,28 +2,27 @@ import { Express } from "express";
 
 import { authRouter } from "./modules/auth/auth.routes";
 import { userRouter } from "./modules/user/user.routes";
+import { transactionRouter } from "./modules/transaction/transaction.routes";
 
 import {
   errorMiddleware,
   notFoundMiddleware,
 } from "./middlewares/error-middleware";
+import { sendSuccess } from "./utils";
 
 export const registerRoutes = (app: Express) => {
   app.get("/api/health", (_req, res) => {
-    res.status(200).json({
-      success: true,
-      data: {
-        status: "ok",
-        uptime: process.uptime(),
-        timestamp: new Date().toISOString(),
-      },
-      message: "Server is healthy",
-    });
+    sendSuccess(
+      res,
+      { status: "ok", uptime: process.uptime(), timestamp: new Date().toISOString() },
+      "Server is healthy",
+    );
   });
 
   // API routes
   app.use("/api/auth", authRouter);
   app.use("/api/users", userRouter);
+  app.use("/api/transactions", transactionRouter);
 
   // 404 handler for undefined routes (BEFORE error handler)
   app.use(notFoundMiddleware);

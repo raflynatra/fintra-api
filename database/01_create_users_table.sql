@@ -21,8 +21,8 @@ name VARCHAR(100) NOT NULL,
 password VARCHAR(255) NOT NULL,
 status VARCHAR(1) NOT NULL DEFAULT '1' CHECK (status IN ('0', '1')),
 is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
-created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ============================================================================
