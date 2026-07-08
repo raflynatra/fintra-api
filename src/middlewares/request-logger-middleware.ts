@@ -12,40 +12,17 @@ export const requestLogger = (
 ) => {
   const startTime = Date.now();
 
-  // Log request
-  logHttp(`${req.method} ${req.path}`, {
-    method: req.method,
-    path: req.path,
-    query: req.query,
-    ip: req.ip,
-    userAgent: req.get("user-agent"),
-    userId: req.user?.id,
-  });
-
-  // Capture response finish event
+  // Log once, when the response finishes, with the final status and duration.
   res.on("finish", () => {
     const duration = Date.now() - startTime;
-    const statusCode = res.statusCode;
 
-    // Determine log level based on status code
-    const level =
-      statusCode >= 500
-        ? "error"
-        : statusCode >= 400
-          ? "warn"
-          : statusCode >= 300
-            ? "info"
-            : "http";
-
-    // Log response
-    logHttp(`${req.method} ${req.path} ${statusCode} - ${duration}ms`, {
+    logHttp(`${req.method} ${req.path} ${res.statusCode} - ${duration}ms`, {
       method: req.method,
       path: req.path,
-      statusCode,
+      statusCode: res.statusCode,
       duration,
       ip: req.ip,
       userId: req.user?.id,
-      level,
     });
   });
 

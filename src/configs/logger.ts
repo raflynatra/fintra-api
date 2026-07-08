@@ -51,29 +51,12 @@ const consoleTransport = new winston.transports.Console({
 });
 
 /**
- * File transports - Logs to files
- * Used in production to persist logs for later analysis
- *
- * We use two files:
- * 1. error.log - Only error level logs
- * 2. combined.log - All logs
+ * File transport - persists all logs to a single combined file in production.
  */
-const fileTransports = [
-  new winston.transports.File({
-    filename: "logs/error.log",
-    level: "error",
-    format: fileFormat,
-    maxsize: 5242880,
-    maxFiles: 5,
-  }),
-
-  new winston.transports.File({
-    filename: "logs/combined.log",
-    format: fileFormat,
-    maxsize: 5242880,
-    maxFiles: 5,
-  }),
-];
+const fileTransport = new winston.transports.File({
+  filename: "logs/combined.log",
+  format: fileFormat,
+});
 
 /**
  * Main logger instance
@@ -86,7 +69,7 @@ export const logger = winston.createLogger({
   level: LOG_LEVEL,
   transports:
     NODE_ENV === "production"
-      ? [consoleTransport, ...fileTransports]
+      ? [consoleTransport, fileTransport]
       : [consoleTransport],
   exitOnError: false,
   defaultMeta: {
@@ -151,20 +134,6 @@ export function logInfo(message: string, metadata?: Record<string, any>): void {
  */
 export function logHttp(message: string, metadata?: Record<string, any>): void {
   logger.http(message, metadata || {});
-}
-
-/**
- * Log a debug message
- * Use for detailed debugging information (development only)
- *
- * @param message - Debug description
- * @param metadata - Additional context (optional)
- */
-export function logDebug(
-  message: string,
-  metadata?: Record<string, any>,
-): void {
-  logger.debug(message, metadata || {});
 }
 
 export default logger;

@@ -14,7 +14,6 @@ export {
 
   // Pagination helpers
   calculatePagination,
-  extractPaginationParams,
 
   // Type definitions
   type SuccessResponse,
@@ -30,43 +29,6 @@ export {
 } from "./express-helpers";
 
 /**
- * Validation and sanitization helpers
- * For quick validation checks in business logic
+ * Shared Zod field schemas
  */
-export {
-  // Shared Zod field schemas
-  emailFieldSchema,
-  passwordFieldSchema,
-
-  // Validation checks
-  isValidEmail,
-  isValidUUID,
-  isStrongPassword,
-  isNotEmpty,
-  isInRange,
-
-  // Sanitization
-  sanitizeString,
-  sanitizeEmail,
-  sanitizeName,
-
-  // Formatting
-  formatCurrency,
-  formatDate,
-  roundToDecimals,
-
-  // Type guards
-  isNumber,
-  isString,
-  isDate,
-} from "./validation";
-/**
- * Password generation and management
- * For creating secure random passwords when auto-generating user accounts
- */
-export {
-  generatePassword,
-  generatePin,
-  generateAlphanumericPassword,
-  type PasswordOptions,
-} from "./password";
+export { emailFieldSchema, passwordFieldSchema } from "./validation";

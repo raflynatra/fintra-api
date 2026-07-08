@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Fintra API - Database Schema
--- File: create_table.sql
+-- File: 01_create_users_table.sql
 -- Description: Creates the required tables, indexes, triggers, and comments
 -- ============================================================================
 

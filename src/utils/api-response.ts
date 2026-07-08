@@ -237,28 +237,3 @@ export function calculatePagination(
     hasPreviousPage: page > 1,
   };
 }
-
-/**
- * Extract and validate pagination parameters from query
- *
- * Ensures page and limit are valid positive integers within acceptable ranges
- *
- * @param query - Express request query object
- * @returns Validated page and limit values
- *
- * Example:
- * ```
- * const { page, limit } = extractPaginationParams(req.query);
- * // page: 1-1000 (default: 1)
- * // limit: 1-100 (default: 10)
- * ```
- */
-export function extractPaginationParams(query: any): {
-  page: number;
-  limit: number;
-} {
-  const page = Math.max(1, Math.min(1000, parseInt(query.page) || 1));
-  const limit = Math.max(1, Math.min(100, parseInt(query.limit) || 10));
-
-  return { page, limit };
-}

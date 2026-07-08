@@ -2,7 +2,7 @@
 // (constants/configs are evaluated at import time and require the secrets).
 import "dotenv/config";
 import { createApp } from "./app";
-import { logInfo, logError, logWarn, validateEnvironment } from "./configs";
+import { logInfo, logError, validateEnvironment } from "./configs";
 import { testConnection, closeConnection } from "./configs/db";
 import { PORT, APP } from "./constants";
 
@@ -127,18 +127,6 @@ process.on("unhandledRejection", (reason: unknown, promise: Promise<any>) => {
   setTimeout(() => {
     process.exit(1);
   }, 1000);
-});
-
-/**
- * Handle warnings
- * Useful for debugging memory leaks, deprecated APIs, etc.
- */
-process.on("warning", (warning: Error) => {
-  logWarn("Node.js warning", {
-    name: warning.name,
-    message: warning.message,
-    stack: warning.stack,
-  });
 });
 
 startServer().catch((error) => {

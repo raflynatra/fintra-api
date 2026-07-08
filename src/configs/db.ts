@@ -32,12 +32,6 @@ pool.on("connect", () => {
   }
 });
 
-pool.on("remove", () => {
-  if (NODE_ENV === "development") {
-    logInfo("Database connection removed from pool");
-  }
-});
-
 /**
  * Test database connection
  *

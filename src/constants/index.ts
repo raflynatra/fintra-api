@@ -39,10 +39,6 @@ export const RATE_LIMIT = {
     WINDOW_MS: 15 * 60 * 1000, // 15 minutes
     MAX_ATTEMPTS: 100,
   },
-  GENERAL: {
-    WINDOW_MS: 15 * 60 * 1000, // 15 minutes
-    MAX_ATTEMPTS: 100,
-  },
 };
 
 export const CORS_OPTIONS = {

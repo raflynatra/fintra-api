@@ -1,6 +1,8 @@
 -- Migration: Create refresh_tokens table
 -- Stores hashed refresh tokens for rotation-based auth
 
+BEGIN;
+
 CREATE TABLE IF NOT EXISTS refresh_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -21,3 +23,5 @@ CREATE INDEX IF NOT EXISTS idx_refresh_tokens_token_hash ON refresh_tokens(token
 -- Auto-cleanup: delete expired tokens older than 7 days
 -- (Run this periodically via a cron job or pg_cron)
 -- DELETE FROM refresh_tokens WHERE expires_at < NOW() - INTERVAL '7 days';
+
+COMMIT;

@@ -20,22 +20,14 @@ export function createApp(): Express {
   logInfo("Initializing Express application");
 
   app.use(conditionalRequestLogger);
+  // JSON-only API: rely on helmet's secure defaults (incl. its default CSP)
+  // rather than script/style CSP directives meant for HTML-serving apps.
   app.use(
     helmet({
-      // Content Security Policy - Controls what resources can be loaded
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"], // Only load resources from same origin
-          styleSrc: ["'self'", "'unsafe-inline'"], // Allow inline styles (for React, etc.)
-          scriptSrc: ["'self'"], // Only run scripts from same origin
-          imgSrc: ["'self'", "data:", "https:"], // Allow images from same origin, data URLs, and HTTPS
-        },
-      },
-      // HSTS - Force HTTPS for 1 year
       hsts: {
         maxAge: 31536000, // 1 year in seconds
-        includeSubDomains: true, // Apply to all subdomains
-        preload: true, // Allow preload list submission
+        includeSubDomains: true,
+        preload: true,
       },
     }),
   );

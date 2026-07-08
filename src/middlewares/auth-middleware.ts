@@ -121,22 +121,3 @@ export const refreshRateLimiter = rateLimit({
     );
   },
 });
-
-/**
- * General API rate limiter
- * Applies to all endpoints
- */
-export const generalRateLimiter = rateLimit({
-  windowMs: RATE_LIMIT.GENERAL.WINDOW_MS,
-  max: RATE_LIMIT.GENERAL.MAX_ATTEMPTS,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req: Request, res: Response) => {
-    rateLimitHandler(
-      req,
-      res,
-      "Too many requests. Please try again after 15 minutes.",
-      15 * 60, // seconds
-    );
-  },
-});
