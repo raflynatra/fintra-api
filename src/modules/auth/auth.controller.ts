@@ -2,7 +2,12 @@ import { Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { logWarn } from "@/configs";
 import { asyncHandler, sendSuccess, sendNoContent } from "@/utils";
-import { RegisterBody, LoginBody, ChangePasswordBody } from "./auth.validation";
+import {
+  RegisterBody,
+  LoginBody,
+  ChangePasswordBody,
+  GoogleLoginBody,
+} from "./auth.validation";
 import { REFRESH_TOKEN_COOKIE } from "./auth.types";
 import { REFRESH_COOKIE_OPTIONS } from "@/constants";
 
@@ -44,6 +49,24 @@ export class AuthController {
 
     const { token, refreshToken, user } =
       await this.authService.login(credentials);
+
+    res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
+
+    return sendSuccess(res, { user, token });
+  });
+
+  /**
+   * Handle Google OAuth login
+   *
+   * Endpoint: POST /api/auth/google
+   * Body: { idToken }  (Google ID token obtained by the frontend)
+   * Response: 200 OK with user data and access token; sets the refresh cookie.
+   */
+  googleLogin = asyncHandler(async (req: Request, res: Response) => {
+    const { idToken } = req.body as GoogleLoginBody;
+
+    const { token, refreshToken, user } =
+      await this.authService.loginWithGoogle(idToken);
 
     res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 

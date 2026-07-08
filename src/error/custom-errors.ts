@@ -128,3 +128,35 @@ export class TransactionNotFoundError extends BaseError {
     );
   }
 }
+
+/**
+ * Google ID token could not be verified (bad signature, audience, or expiry).
+ * Status: 401 · Code: OAUTH_TOKEN_INVALID
+ */
+export class OAuthTokenInvalidError extends BaseError {
+  constructor(message = "Invalid or unverifiable OAuth token") {
+    super(message, HttpStatus.UNAUTHORIZED, ErrorCode.OAUTH_TOKEN_INVALID);
+  }
+}
+
+/**
+ * The account is linked to a different OAuth identity than the one presented.
+ * Status: 409 · Code: OAUTH_PROVIDER_MISMATCH
+ */
+export class OAuthProviderMismatchError extends BaseError {
+  constructor(message = "Account is linked to a different provider identity") {
+    super(message, HttpStatus.CONFLICT, ErrorCode.OAUTH_PROVIDER_MISMATCH);
+  }
+}
+
+/**
+ * A password operation was attempted on an OAuth-only account (no password set).
+ * Status: 400 · Code: AUTH_PASSWORD_NOT_SET
+ */
+export class PasswordNotSetError extends BaseError {
+  constructor(
+    message = "This account has no password set; sign in with your provider",
+  ) {
+    super(message, HttpStatus.BAD_REQUEST, ErrorCode.AUTH_PASSWORD_NOT_SET);
+  }
+}

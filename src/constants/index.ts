@@ -26,6 +26,10 @@ export const JWT_REFRESH_EXPIRY =
 export const JWT_REFRESH_EXPIRY_MS =
   (Number(process.env.JWT_REFRESH_EXPIRY) || 604800) * 1000;
 
+// Optional: Google OAuth login only works when this is configured. Empty when
+// unset — the /api/auth/google endpoint rejects requests until it's provided.
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
+
 export const RATE_LIMIT = {
   LOGIN: {
     WINDOW_MS: 15 * 60 * 1000, // 15 minutes
@@ -38,6 +42,10 @@ export const RATE_LIMIT = {
   REFRESH: {
     WINDOW_MS: 15 * 60 * 1000, // 15 minutes
     MAX_ATTEMPTS: 100,
+  },
+  OAUTH: {
+    WINDOW_MS: 15 * 60 * 1000, // 15 minutes
+    MAX_ATTEMPTS: 10,
   },
 };
 

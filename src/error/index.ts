@@ -13,6 +13,18 @@ export {
 } from "./custom-errors";
 
 /**
+ * OAuth / password errors
+ * - OAuthTokenInvalidError: Google ID token failed verification
+ * - OAuthProviderMismatchError: account linked to a different provider identity
+ * - PasswordNotSetError: password operation on an OAuth-only account
+ */
+export {
+  OAuthTokenInvalidError,
+  OAuthProviderMismatchError,
+  PasswordNotSetError,
+} from "./custom-errors";
+
+/**
  * User errors
  * - UserNotFoundError: user doesn't exist
  * - UserAlreadyExistsError: email already registered

@@ -35,6 +35,14 @@ export const changePasswordValidation = z.object({
   }),
 });
 
+export const googleLoginValidation = z.object({
+  body: z.object({
+    idToken: z
+      .string({ message: "idToken is required" })
+      .min(1, "idToken is required"),
+  }),
+});
+
 export const refreshValidation = z.object({
   cookies: z.object({
     refresh_token: z
@@ -58,6 +66,9 @@ export type LogoutInput = z.infer<typeof logoutValidation>;
 
 export type ChangePasswordInput = z.infer<typeof changePasswordValidation>;
 export type ChangePasswordBody = ChangePasswordInput["body"];
+
+export type GoogleLoginInput = z.infer<typeof googleLoginValidation>;
+export type GoogleLoginBody = GoogleLoginInput["body"];
 
 export type RegisterBody = RegisterInput["body"];
 export type LoginBody = LoginInput["body"];

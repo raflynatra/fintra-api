@@ -45,4 +45,8 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export interface GoogleLoginRequest {
+  idToken: string;
+}
+
 export const REFRESH_TOKEN_COOKIE = "refresh_token" as const;

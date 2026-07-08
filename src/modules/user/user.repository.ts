@@ -31,7 +31,7 @@ export class UserRepository {
     email: string,
   ): Promise<UserDatabaseRow | null> {
     const query = `
-      SELECT id, email, name, password, created_at, updated_at
+      SELECT id, email, name, password, oauth_provider, oauth_provider_id, created_at, updated_at
       FROM users
       WHERE email = $1 AND is_deleted = FALSE
     `;
@@ -43,7 +43,7 @@ export class UserRepository {
 
   async findByIdWithPassword(id: string): Promise<UserDatabaseRow | null> {
     const query = `
-      SELECT id, email, name, password, created_at, updated_at
+      SELECT id, email, name, password, oauth_provider, oauth_provider_id, created_at, updated_at
       FROM users
       WHERE id = $1 AND is_deleted = FALSE
     `;
@@ -51,6 +51,69 @@ export class UserRepository {
     const result = await pool.query<UserDatabaseRow>(query, [id]);
 
     return result.rows[0] ?? null;
+  }
+
+  /**
+   * Find a user by their linked OAuth identity.
+   */
+  async findByOAuth(
+    provider: string,
+    providerId: string,
+  ): Promise<Omit<UserDatabaseRow, "password"> | null> {
+    const query = `
+      SELECT id, email, name, oauth_provider, oauth_provider_id, created_at, updated_at
+      FROM users
+      WHERE oauth_provider = $1 AND oauth_provider_id = $2 AND is_deleted = FALSE
+    `;
+
+    const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(query, [
+      provider,
+      providerId,
+    ]);
+
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Create an OAuth-only user (no password).
+   */
+  async createOAuthUser(payload: {
+    email: string;
+    name: string;
+    provider: string;
+    providerId: string;
+  }): Promise<Omit<UserDatabaseRow, "password">> {
+    const query = `
+      INSERT INTO users (email, name, password, oauth_provider, oauth_provider_id, created_at, updated_at)
+      VALUES ($1, $2, NULL, $3, $4, NOW(), NOW())
+      RETURNING id, email, name, oauth_provider, oauth_provider_id, created_at, updated_at
+    `;
+
+    const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(query, [
+      payload.email,
+      payload.name,
+      payload.provider,
+      payload.providerId,
+    ]);
+
+    return rows[0];
+  }
+
+  /**
+   * Link an OAuth identity to an existing (password) account.
+   */
+  async linkOAuth(
+    userId: string,
+    provider: string,
+    providerId: string,
+  ): Promise<void> {
+    const query = `
+      UPDATE users
+      SET oauth_provider = $1, oauth_provider_id = $2, updated_at = NOW()
+      WHERE id = $3
+    `;
+
+    await pool.query(query, [provider, providerId, userId]);
   }
 
   /**

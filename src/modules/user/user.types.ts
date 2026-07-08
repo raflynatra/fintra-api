@@ -16,11 +16,15 @@ export interface UserResponse {
   createdAt: string;
 }
 
+export type OAuthProvider = "google";
+
 export interface UserDatabaseRow {
   id: string;
   email: string;
   name: string;
-  password: string;
+  password: string | null; // null for OAuth-only accounts
+  oauth_provider: OAuthProvider | null;
+  oauth_provider_id: string | null;
   created_at: Date;
   updated_at: Date;
   is_deleted: boolean;

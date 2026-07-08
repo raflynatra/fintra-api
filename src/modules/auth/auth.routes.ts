@@ -7,12 +7,14 @@ import {
   refreshValidation,
   logoutValidation,
   changePasswordValidation,
+  googleLoginValidation,
 } from "./auth.validation";
 import {
   authenticate,
   loginRateLimiter,
   refreshRateLimiter,
   registerRateLimiter,
+  googleLoginRateLimiter,
 } from "@/middlewares/auth-middleware";
 
 const router = Router();
@@ -31,6 +33,13 @@ router.post(
   loginRateLimiter,
   validate(loginValidation),
   authController.login,
+);
+
+router.post(
+  "/google",
+  googleLoginRateLimiter,
+  validate(googleLoginValidation),
+  authController.googleLogin,
 );
 
 router.post(

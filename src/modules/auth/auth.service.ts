@@ -1,7 +1,14 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import { logError, logWarn } from "@/configs";
-import { UserAlreadyExistsError, AuthenticationError } from "@/error";
+import {
+  UserAlreadyExistsError,
+  AuthenticationError,
+  OAuthTokenInvalidError,
+  OAuthProviderMismatchError,
+  PasswordNotSetError,
+} from "@/error";
 import {
   RegisterRequest,
   LoginRequest,
@@ -14,11 +21,14 @@ import {
   JWT_SECRET,
   JWT_ACCESS_EXPIRY,
   JWT_REFRESH_EXPIRY_MS,
+  GOOGLE_CLIENT_ID,
 } from "@/constants";
 import { formatUserDates } from "./auth.utils";
 import { UserRepository } from "../user/user.repository";
 import { AuthRepository } from "./auth.repository";
 import crypto from "crypto";
+
+const GOOGLE_PROVIDER = "google";
 
 /**
  * Auth Service Class
@@ -27,6 +37,7 @@ import crypto from "crypto";
 export class AuthService {
   private userRepo: UserRepository;
   private authRepo: AuthRepository;
+  private readonly googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
   private readonly SALT_ROUNDS = 10;
 
@@ -94,10 +105,11 @@ export class AuthService {
         throw new AuthenticationError("Invalid email or password");
       }
 
-      const isPasswordValid = await bcrypt.compare(
-        data.password,
-        user.password,
-      );
+      // OAuth-only accounts have no password — treat as invalid credentials
+      // (don't reveal that the account exists via a different provider).
+      const isPasswordValid = user.password
+        ? await bcrypt.compare(data.password, user.password)
+        : false;
 
       if (!isPasswordValid) {
         logWarn("Login failed: Invalid password", { email: data.email });
@@ -185,6 +197,99 @@ export class AuthService {
   }
 
   /**
+   * Log in (or sign up) with a Google ID token.
+   *
+   * The frontend obtains the ID token via Google Identity Services and POSTs it
+   * here; we verify it server-side, then find/link/create the user and issue our
+   * own access + refresh tokens (identical to password login).
+   *
+   * @param idToken - Google ID token from the client
+   * @throws OAuthTokenInvalidError if the token can't be verified
+   */
+  async loginWithGoogle(idToken: string): Promise<AuthResponse> {
+    try {
+      if (!GOOGLE_CLIENT_ID) {
+        throw new OAuthTokenInvalidError("Google login is not configured");
+      }
+
+      let payload;
+      try {
+        const ticket = await this.googleClient.verifyIdToken({
+          idToken,
+          audience: GOOGLE_CLIENT_ID,
+        });
+        payload = ticket.getPayload();
+      } catch {
+        throw new OAuthTokenInvalidError();
+      }
+
+      if (!payload?.sub || !payload.email || !payload.email_verified) {
+        throw new OAuthTokenInvalidError(
+          "Google token is missing a verified email",
+        );
+      }
+
+      const user = await this.resolveGoogleUser(
+        payload.email,
+        payload.name ?? payload.email,
+        payload.sub,
+      );
+
+      await this.authRepo.deleteExpired(user.id);
+      const token = this.generateToken({ id: user.id, email: user.email });
+      const refreshToken = await this.createRefreshToken(user.id);
+
+      return {
+        user: { email: user.email, name: user.name },
+        token,
+        refreshToken,
+      };
+    } catch (error) {
+      logError("Google login failed", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Find the user for a verified Google identity, linking or creating as needed.
+   */
+  private async resolveGoogleUser(
+    email: string,
+    name: string,
+    providerId: string,
+  ): Promise<{ id: string; email: string; name: string }> {
+    // 1. Already linked to this Google identity
+    const linked = await this.userRepo.findByOAuth(GOOGLE_PROVIDER, providerId);
+    if (linked) {
+      return { id: linked.id, email: linked.email, name: linked.name };
+    }
+
+    // 2. Existing account with the same (verified) email → link Google to it
+    const existing = await this.userRepo.findByEmailWithPassword(email);
+    if (existing) {
+      if (
+        existing.oauth_provider === GOOGLE_PROVIDER &&
+        existing.oauth_provider_id !== providerId
+      ) {
+        throw new OAuthProviderMismatchError();
+      }
+      if (!existing.oauth_provider) {
+        await this.userRepo.linkOAuth(existing.id, GOOGLE_PROVIDER, providerId);
+      }
+      return { id: existing.id, email: existing.email, name: existing.name };
+    }
+
+    // 3. New OAuth-only user (no password)
+    const created = await this.userRepo.createOAuthUser({
+      email,
+      name,
+      provider: GOOGLE_PROVIDER,
+      providerId,
+    });
+    return { id: created.id, email: created.email, name: created.name };
+  }
+
+  /**
    * Logout the current device by revoking its refresh token.
    * The access token will expire naturally (max 15 min).
    *
@@ -216,6 +321,11 @@ export class AuthService {
 
       if (!user) {
         throw new AuthenticationError("User not found");
+      }
+
+      if (!user.password) {
+        logWarn("Change password failed: OAuth-only account", { userId });
+        throw new PasswordNotSetError();
       }
 
       const isCurrentPasswordValid = await bcrypt.compare(

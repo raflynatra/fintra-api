@@ -121,3 +121,22 @@ export const refreshRateLimiter = rateLimit({
     );
   },
 });
+
+/**
+ * Rate limiter for Google OAuth login
+ * Throttles ID-token verification (a network call) on a public endpoint
+ */
+export const googleLoginRateLimiter = rateLimit({
+  windowMs: RATE_LIMIT.OAUTH.WINDOW_MS,
+  max: RATE_LIMIT.OAUTH.MAX_ATTEMPTS,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req: Request, res: Response) => {
+    rateLimitHandler(
+      req,
+      res,
+      "Too many login attempts. Please try again after 15 minutes.",
+      15 * 60, // seconds
+    );
+  },
+});
