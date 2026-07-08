@@ -7,22 +7,11 @@ import {
 } from "./user.types";
 
 export class UserRepository {
-  async findAllActive(): Promise<Omit<UserDatabaseRow, "password">[]> {
+  async findById(id: string): Promise<Omit<UserDatabaseRow, "password"> | null> {
     const query = `
-      SELECT id, email, name, status, created_at, updated_at
+      SELECT id, email, name, created_at, updated_at
       FROM users
-      WHERE status = '1'
-    `;
-
-    const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(query);
-    return rows;
-  }
-
-  async findById(id: string): Promise<Omit<UserDatabaseRow, "password">> {
-    const query = `
-      SELECT id, email, name, status, created_at, updated_at
-      FROM users
-      WHERE id = $1 AND status = '1'
+      WHERE id = $1 AND is_deleted = FALSE
     `;
 
     const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(
@@ -33,29 +22,7 @@ export class UserRepository {
   }
 
   /**
-   * Find a user by their email address
-   *
-   * @param email - User's email address
-   * @returns User data without password, or null if not found
-   */
-  async findByEmail(
-    email: string,
-  ): Promise<Omit<UserDatabaseRow, "password"> | null> {
-    const query = `
-      SELECT id, email, name, status, created_at, updated_at
-      FROM users
-      WHERE email = $1 AND status = '1'
-    `;
-
-    const result = await pool.query<Omit<UserDatabaseRow, "password">>(query, [
-      email,
-    ]);
-
-    return result.rows[0] ?? null;
-  }
-
-  /**
-   * Find a user with password for authentication
+   * Find a user with password for authentication.
    *
    * @param email - User's email address
    * @returns User data including password, or null if not found
@@ -64,9 +31,9 @@ export class UserRepository {
     email: string,
   ): Promise<UserDatabaseRow | null> {
     const query = `
-      SELECT id, email, name, password, status, created_at, updated_at
+      SELECT id, email, name, password, created_at, updated_at
       FROM users
-      WHERE email = $1 AND status = '1'
+      WHERE email = $1 AND is_deleted = FALSE
     `;
 
     const result = await pool.query<UserDatabaseRow>(query, [email]);
@@ -76,9 +43,9 @@ export class UserRepository {
 
   async findByIdWithPassword(id: string): Promise<UserDatabaseRow | null> {
     const query = `
-      SELECT id, email, name, password, status, created_at, updated_at
+      SELECT id, email, name, password, created_at, updated_at
       FROM users
-      WHERE id = $1 AND status = '1'
+      WHERE id = $1 AND is_deleted = FALSE
     `;
 
     const result = await pool.query<UserDatabaseRow>(query, [id]);
@@ -86,17 +53,8 @@ export class UserRepository {
     return result.rows[0] ?? null;
   }
 
-  async updatePassword(id: string, hashedPassword: string): Promise<void> {
-    const query = `
-      UPDATE users SET password = $1, updated_at = NOW()
-      WHERE id = $2
-    `;
-
-    await pool.query(query, [hashedPassword, id]);
-  }
-
   /**
-   * Check if a user exists with the given email
+   * Check if a user exists with the given email.
    *
    * @param email - Email to check
    * @returns true if user exists, false otherwise
@@ -114,18 +72,18 @@ export class UserRepository {
   }
 
   /**
-   * Create a new user in the database
+   * Create a new user in the database.
    *
-   * @param userData - User registration data (email, name, hashed password)
+   * @param payload - User registration data (email, name, hashed password)
    * @returns The newly created user data (without password)
    */
   async create(
     payload: CreateUserRequest & { password: string },
   ): Promise<Omit<UserDatabaseRow, "password">> {
     const query = `
-      INSERT INTO users (email, name, password, status, created_at, updated_at)
-      VALUES ($1, $2, $3, '1', NOW(), NOW())
-      RETURNING id, email, name, status, created_at, updated_at
+      INSERT INTO users (email, name, password, created_at, updated_at)
+      VALUES ($1, $2, $3, NOW(), NOW())
+      RETURNING id, email, name, created_at, updated_at
     `;
 
     const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(
@@ -136,12 +94,21 @@ export class UserRepository {
     return rows[0];
   }
 
+  async updatePassword(id: string, hashedPassword: string): Promise<void> {
+    const query = `
+      UPDATE users SET password = $1, updated_at = NOW()
+      WHERE id = $2
+    `;
+
+    await pool.query(query, [hashedPassword, id]);
+  }
+
   async updateById(
     id: string,
     payload: UpdateUserRequest,
-  ): Promise<Omit<UserDatabaseRow, "password">> {
+  ): Promise<Omit<UserDatabaseRow, "password"> | null> {
     const fields: string[] = [];
-    const values: any[] = [];
+    const values: unknown[] = [];
     let index = 1;
 
     if (payload.name) {
@@ -156,14 +123,8 @@ export class UserRepository {
     const query = `
       UPDATE users
       SET ${fields.join(", ")}, updated_at = NOW()
-      WHERE id = $${index}
-      RETURNING
-        id,
-        email,
-        name,
-        status,
-        created_at,
-        updated_at
+      WHERE id = $${index} AND is_deleted = FALSE
+      RETURNING id, email, name, created_at, updated_at
     `;
 
     const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(
@@ -171,23 +132,18 @@ export class UserRepository {
       [...values, id],
     );
 
-    return rows[0];
+    return rows[0] ?? null;
   }
 
-  async delete(id: string): Promise<Omit<UserDatabaseRow, "password">> {
-    if (!id) throw new ValidationError("User ID is required");
-
+  /**
+   * Soft-delete a user account by setting is_deleted = TRUE.
+   */
+  async delete(id: string): Promise<Omit<UserDatabaseRow, "password"> | null> {
     const query = `
       UPDATE users
-      SET status = '0', is_deleted = true
-      WHERE id = $1
-      RETURNING
-        id,
-        email,
-        name,
-        status,
-        created_at,
-        updated_at
+      SET is_deleted = TRUE, updated_at = NOW()
+      WHERE id = $1 AND is_deleted = FALSE
+      RETURNING id, email, name, created_at, updated_at
     `;
 
     const { rows } = await pool.query<Omit<UserDatabaseRow, "password">>(
@@ -195,6 +151,6 @@ export class UserRepository {
       [id],
     );
 
-    return rows[0];
+    return rows[0] ?? null;
   }
 }

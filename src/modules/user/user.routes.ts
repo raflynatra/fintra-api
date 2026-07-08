@@ -2,45 +2,22 @@ import { Router } from "express";
 import { UserController } from "./user.controller";
 import { authenticate } from "@/middlewares/auth-middleware";
 import { validate } from "@/middlewares/validate-middleware";
-import {
-  getUserSchema,
-  updateUserSchema,
-  deleteUserSchema,
-  getUsersQuerySchema,
-  createUserSchema,
-} from "./user.validation";
+import { updateMeSchema } from "./user.validation";
 
 const router = Router();
 const userController = new UserController();
 
-router.get(
-  "/",
-  authenticate,
-  validate(getUsersQuerySchema),
-  userController.getAll,
-);
-
-router.post(
-  "/",
-  authenticate,
-  validate(createUserSchema),
-  userController.create,
-);
-
-router.get("/:id", authenticate, validate(getUserSchema), userController.get);
+// All routes are scoped to the authenticated user (req.user.id) — no :id param,
+// so one user can never read or modify another user's account.
+router.get("/me", authenticate, userController.getMe);
 
 router.put(
-  "/:id",
+  "/me",
   authenticate,
-  validate(updateUserSchema),
-  userController.update,
+  validate(updateMeSchema),
+  userController.updateMe,
 );
 
-router.delete(
-  "/:id",
-  authenticate,
-  validate(deleteUserSchema),
-  userController.delete,
-);
+router.delete("/me", authenticate, userController.deleteMe);
 
 export const userRouter = router;

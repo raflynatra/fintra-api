@@ -1,7 +1,7 @@
 import { Response, Request } from "express";
 import { UserService } from "./user.service";
-import { asyncHandler, resolveParam, sendSuccess, sendNoContent, sendCreated } from "@/utils";
-import { CreateUserRequest, UpdateUserRequest } from "./user.types";
+import { asyncHandler, sendSuccess, sendNoContent } from "@/utils";
+import { UpdateUserRequest } from "./user.types";
 
 export class UserController {
   private userService: UserService;
@@ -10,36 +10,22 @@ export class UserController {
     this.userService = new UserService();
   }
 
-  getAll = asyncHandler(async (_req: Request, res: Response) => {
-    const users = await this.userService.getAll();
-
-    return sendSuccess(res, users);
-  });
-
-  get = asyncHandler(async (req: Request, res: Response) => {
-    const user = await this.userService.get(resolveParam(req.params.id));
+  getMe = asyncHandler(async (req: Request, res: Response) => {
+    const user = await this.userService.getMe(req.user!.id);
 
     return sendSuccess(res, user);
   });
 
-  create = asyncHandler(async (req: Request, res: Response) => {
-    const payload = req.body as CreateUserRequest;
+  updateMe = asyncHandler(async (req: Request, res: Response) => {
+    const payload = req.body as UpdateUserRequest;
 
-    await this.userService.create(payload);
+    const user = await this.userService.updateMe(req.user!.id, payload);
 
-    return sendCreated(res, null, "User created successfully");
+    return sendSuccess(res, user, "Profile updated successfully");
   });
 
-  update = asyncHandler(async (req: Request, res: Response) => {
-    const request = req.body as UpdateUserRequest;
-
-    await this.userService.update(resolveParam(req.params.id), request);
-
-    return sendSuccess(res, null, "User updated successfully");
-  });
-
-  delete = asyncHandler(async (req: Request, res: Response) => {
-    await this.userService.delete(resolveParam(req.params.id));
+  deleteMe = asyncHandler(async (req: Request, res: Response) => {
+    await this.userService.deleteMe(req.user!.id);
 
     return sendNoContent(res);
   });
