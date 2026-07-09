@@ -20,3 +20,20 @@ export const passwordFieldSchema = z
     /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
     "Password must contain at least one uppercase letter, one lowercase letter, and one number",
   );
+
+/**
+ * Monetary amount — positive, capped, shared by transactions and budgets.
+ */
+export const amountFieldSchema = z
+  .number({ message: "Amount must be a number" })
+  .positive("Amount must be greater than 0")
+  .max(999_999_999.99, "Amount is too large");
+
+/**
+ * Free-text category label — shared by transactions, budgets, and categories.
+ */
+export const categoryFieldSchema = z
+  .string({ message: "Category is required" })
+  .min(1, "Category is required")
+  .max(100, "Category must not exceed 100 characters")
+  .trim();

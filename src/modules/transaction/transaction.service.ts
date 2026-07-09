@@ -1,5 +1,6 @@
 import { TransactionRepository } from "./transaction.repository";
-import { TransactionNotFoundError } from "@/error";
+import { CategoryRepository } from "@/modules/category";
+import { TransactionNotFoundError, CategoryNotFoundError } from "@/error";
 import { logError, logWarn } from "@/configs";
 import { calculatePagination, PaginationMetadata } from "@/utils";
 import { mapToResponse } from "./transaction.utils";
@@ -19,9 +20,30 @@ import {
  */
 export class TransactionService {
   private transactionRepo: TransactionRepository;
+  private categoryRepo: CategoryRepository;
 
   constructor() {
     this.transactionRepo = new TransactionRepository();
+    this.categoryRepo = new CategoryRepository();
+  }
+
+  /**
+   * Ensure a referenced category exists and is visible to the user.
+   * A null/undefined categoryId means "uncategorized" and needs no check.
+   */
+  private async assertCategory(
+    userId: string,
+    categoryId?: string | null,
+  ): Promise<void> {
+    if (!categoryId) return;
+    const exists = await this.categoryRepo.existsByIdForUser(
+      userId,
+      categoryId,
+    );
+    if (!exists) {
+      logWarn("Transaction category not found", { userId, categoryId });
+      throw new CategoryNotFoundError("Transaction category does not exist");
+    }
   }
 
   /**
@@ -88,9 +110,11 @@ export class TransactionService {
     payload: CreateTransactionRequest,
   ): Promise<TransactionResponse> {
     try {
+      await this.assertCategory(userId, payload.categoryId);
       const transaction = await this.transactionRepo.create(userId, payload);
       return mapToResponse(transaction);
     } catch (error) {
+      if (error instanceof CategoryNotFoundError) throw error;
       logError("Create transaction failed", error, { userId });
       throw error;
     }
@@ -107,6 +131,7 @@ export class TransactionService {
     payload: UpdateTransactionRequest,
   ): Promise<TransactionResponse> {
     try {
+      await this.assertCategory(userId, payload.categoryId);
       const updated = await this.transactionRepo.updateById(id, userId, payload);
 
       if (!updated) {
@@ -116,7 +141,12 @@ export class TransactionService {
 
       return mapToResponse(updated);
     } catch (error) {
-      if (error instanceof TransactionNotFoundError) throw error;
+      if (
+        error instanceof TransactionNotFoundError ||
+        error instanceof CategoryNotFoundError
+      ) {
+        throw error;
+      }
       logError("Update transaction failed - unexpected error", error, {
         id,
         userId,
@@ -212,18 +242,6 @@ export class TransactionService {
       return await this.transactionRepo.getMonthlyTrend(userId, months);
     } catch (error) {
       logError("Get monthly trend failed", error, { userId, months });
-      throw error;
-    }
-  }
-
-  /**
-   * Get a sorted list of distinct category names used by a user
-   */
-  async getCategories(userId: string): Promise<string[]> {
-    try {
-      return await this.transactionRepo.getCategories(userId);
-    } catch (error) {
-      logError("Get categories failed", error, { userId });
       throw error;
     }
   }

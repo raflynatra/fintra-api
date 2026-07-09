@@ -1,21 +1,15 @@
 import { z } from "zod";
+import { amountFieldSchema } from "@/utils";
 
 const transactionIdSchema = z.uuid("Invalid transaction ID format");
+
+const categoryIdSchema = z.uuid("Invalid category ID format");
 
 const typeSchema = z.enum(["income", "expense"], {
   message: "Type must be either 'income' or 'expense'",
 });
 
-const amountSchema = z
-  .number({ message: "Amount must be a number" })
-  .positive("Amount must be greater than 0")
-  .max(999_999_999.99, "Amount is too large");
-
-const categorySchema = z
-  .string({ message: "Category is required" })
-  .min(1, "Category is required")
-  .max(100, "Category must not exceed 100 characters")
-  .trim();
+const amountSchema = amountFieldSchema;
 
 const descriptionSchema = z
   .string()
@@ -32,7 +26,7 @@ export const createTransactionSchema = z.object({
   body: z.object({
     type: typeSchema,
     amount: amountSchema,
-    category: categorySchema,
+    categoryId: categoryIdSchema.optional(),
     description: descriptionSchema,
     date: dateSchema,
   }),
@@ -45,7 +39,7 @@ export const updateTransactionSchema = z.object({
   body: z.object({
     type: typeSchema.optional(),
     amount: amountSchema.optional(),
-    category: categorySchema.optional(),
+    categoryId: categoryIdSchema.nullish(),
     description: descriptionSchema,
     date: dateSchema,
   }),
@@ -78,7 +72,7 @@ export const listTransactionsSchema = z.object({
       .transform((val) => parseInt(val, 10))
       .pipe(z.number().int().positive().min(1).max(100)),
     type: z.enum(["income", "expense"]).optional(),
-    category: z.string().trim().optional(),
+    categoryId: z.uuid("Invalid category ID format").optional(),
     dateFrom: dateSchema,
     dateTo: dateSchema,
     amountMin: z

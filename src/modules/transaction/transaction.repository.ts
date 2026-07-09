@@ -9,25 +9,34 @@ import {
   MonthlyTrend,
 } from "./transaction.types";
 
+// Columns for a transaction joined with its category name.
+const SELECT_COLUMNS = `
+  t.id, t.user_id, t.type, t.amount, t.category_id,
+  c.name AS category_name, t.description, t.date, t.created_at, t.updated_at
+`;
+
+// RETURNING clause for mutations; resolves category_name via a subquery so we
+// don't need a join on INSERT/UPDATE/DELETE.
+const RETURNING_COLUMNS = `
+  id, user_id, type, amount, category_id,
+  (SELECT name FROM categories WHERE id = category_id) AS category_name,
+  description, date, created_at, updated_at
+`;
+
 /**
  * Transaction Repository
- * Handles all DB operations for transactions.
  * Every query is scoped to a user_id so users can never access each other's data.
  */
 export class TransactionRepository {
-  /**
-   * Find a transaction by ID scoped to a user
-   *
-   * @returns The transaction row, or null if not found or belongs to another user
-   */
   async findById(
     id: string,
     userId: string,
   ): Promise<TransactionDatabaseRow | null> {
     const query = `
-      SELECT id, user_id, type, amount, category, description, date, created_at, updated_at
-      FROM transactions
-      WHERE id = $1 AND user_id = $2
+      SELECT ${SELECT_COLUMNS}
+      FROM transactions t
+      LEFT JOIN categories c ON c.id = t.category_id
+      WHERE t.id = $1 AND t.user_id = $2
     `;
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
       id,
@@ -36,47 +45,41 @@ export class TransactionRepository {
     return rows[0] ?? null;
   }
 
-  /**
-   * Find paginated transactions for a user with optional filters
-   *
-   * @param filters - Filter and pagination options
-   * @returns Matching rows for the current page and the total count across all pages
-   */
   async findAll(
     userId: string,
     filters: TransactionFilters,
   ): Promise<{ rows: TransactionDatabaseRow[]; total: number }> {
-    const conditions: string[] = ["user_id = $1"];
-    const values: any[] = [userId];
+    const conditions: string[] = ["t.user_id = $1"];
+    const values: unknown[] = [userId];
 
     if (filters.type) {
       values.push(filters.type);
-      conditions.push(`type = $${values.length}`);
+      conditions.push(`t.type = $${values.length}`);
     }
 
-    if (filters.category) {
-      values.push(filters.category);
-      conditions.push(`LOWER(category) = LOWER($${values.length})`);
+    if (filters.categoryId) {
+      values.push(filters.categoryId);
+      conditions.push(`t.category_id = $${values.length}`);
     }
 
     if (filters.dateFrom) {
       values.push(filters.dateFrom);
-      conditions.push(`date >= $${values.length}`);
+      conditions.push(`t.date >= $${values.length}`);
     }
 
     if (filters.dateTo) {
       values.push(filters.dateTo);
-      conditions.push(`date <= $${values.length}`);
+      conditions.push(`t.date <= $${values.length}`);
     }
 
     if (filters.amountMin !== undefined) {
       values.push(filters.amountMin);
-      conditions.push(`amount >= $${values.length}`);
+      conditions.push(`t.amount >= $${values.length}`);
     }
 
     if (filters.amountMax !== undefined) {
       values.push(filters.amountMax);
-      conditions.push(`amount <= $${values.length}`);
+      conditions.push(`t.amount <= $${values.length}`);
     }
 
     const where = conditions.join(" AND ");
@@ -84,15 +87,16 @@ export class TransactionRepository {
 
     const countQuery = `
       SELECT COUNT(*)::int AS total
-      FROM transactions
+      FROM transactions t
       WHERE ${where}
     `;
 
     const dataQuery = `
-      SELECT id, user_id, type, amount, category, description, date, created_at, updated_at
-      FROM transactions
+      SELECT ${SELECT_COLUMNS}
+      FROM transactions t
+      LEFT JOIN categories c ON c.id = t.category_id
       WHERE ${where}
-      ORDER BY date DESC, created_at DESC
+      ORDER BY t.date DESC, t.created_at DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}
     `;
 
@@ -111,45 +115,33 @@ export class TransactionRepository {
     };
   }
 
-  /**
-   * Insert a new transaction for a user
-   *
-   * @param payload - Transaction data; date defaults to today if not provided
-   * @returns The newly created transaction row
-   */
   async create(
     userId: string,
     payload: CreateTransactionRequest,
   ): Promise<TransactionDatabaseRow> {
     const query = `
-      INSERT INTO transactions (user_id, type, amount, category, description, date, created_at, updated_at)
+      INSERT INTO transactions (user_id, type, amount, category_id, description, date, created_at, updated_at)
       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
-      RETURNING id, user_id, type, amount, category, description, date, created_at, updated_at
+      RETURNING ${RETURNING_COLUMNS}
     `;
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
       userId,
       payload.type,
       payload.amount,
-      payload.category,
+      payload.categoryId ?? null,
       payload.description ?? null,
       payload.date ?? new Date().toISOString().split("T")[0],
     ]);
     return rows[0];
   }
 
-  /**
-   * Partially update a transaction by ID scoped to a user.
-   * Only fields present in the payload are updated.
-   *
-   * @returns The updated row, or null if not found
-   */
   async updateById(
     id: string,
     userId: string,
     payload: UpdateTransactionRequest,
   ): Promise<TransactionDatabaseRow | null> {
     const fields: string[] = [];
-    const values: any[] = [];
+    const values: unknown[] = [];
 
     if (payload.type !== undefined) {
       values.push(payload.type);
@@ -161,9 +153,9 @@ export class TransactionRepository {
       fields.push(`amount = $${values.length}`);
     }
 
-    if (payload.category !== undefined) {
-      values.push(payload.category);
-      fields.push(`category = $${values.length}`);
+    if (payload.categoryId !== undefined) {
+      values.push(payload.categoryId);
+      fields.push(`category_id = $${values.length}`);
     }
 
     if (payload.description !== undefined) {
@@ -184,7 +176,7 @@ export class TransactionRepository {
       UPDATE transactions
       SET ${fields.join(", ")}, updated_at = NOW()
       WHERE id = $${values.length + 1} AND user_id = $${values.length + 2}
-      RETURNING id, user_id, type, amount, category, description, date, created_at, updated_at
+      RETURNING ${RETURNING_COLUMNS}
     `;
 
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
@@ -195,11 +187,6 @@ export class TransactionRepository {
     return rows[0] ?? null;
   }
 
-  /**
-   * Delete a transaction by ID scoped to a user
-   *
-   * @returns The deleted row, or null if not found
-   */
   async deleteById(
     id: string,
     userId: string,
@@ -207,7 +194,7 @@ export class TransactionRepository {
     const query = `
       DELETE FROM transactions
       WHERE id = $1 AND user_id = $2
-      RETURNING id, user_id, type, amount, category, description, date, created_at, updated_at
+      RETURNING ${RETURNING_COLUMNS}
     `;
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
       id,
@@ -216,9 +203,6 @@ export class TransactionRepository {
     return rows[0] ?? null;
   }
 
-  /**
-   * Get all-time income and expense totals for a user
-   */
   async getSummary(userId: string): Promise<TransactionSummary> {
     const query = `
       SELECT
@@ -239,12 +223,6 @@ export class TransactionRepository {
     };
   }
 
-  /**
-   * Get income and expense totals for a user within a date range
-   *
-   * @param dateFrom - Start date in YYYY-MM-DD format (inclusive)
-   * @param dateTo - End date in YYYY-MM-DD format (inclusive)
-   */
   async getSummaryByDateRange(
     userId: string,
     dateFrom: string,
@@ -270,30 +248,26 @@ export class TransactionRepository {
   }
 
   /**
-   * Get totals and counts grouped by category and type, ordered by total descending
+   * Totals and counts grouped by category and type, ordered by total descending.
    */
   async getCategorySummary(userId: string): Promise<CategorySummary[]> {
     const query = `
       SELECT
-        category,
-        type,
-        COALESCE(SUM(amount), 0)::float AS total,
+        t.category_id AS "categoryId",
+        c.name AS category,
+        t.type,
+        COALESCE(SUM(t.amount), 0)::float AS total,
         COUNT(*)::int AS count
-      FROM transactions
-      WHERE user_id = $1
-      GROUP BY category, type
+      FROM transactions t
+      LEFT JOIN categories c ON c.id = t.category_id
+      WHERE t.user_id = $1
+      GROUP BY t.category_id, c.name, t.type
       ORDER BY total DESC
     `;
     const { rows } = await pool.query<CategorySummary>(query, [userId]);
     return rows;
   }
 
-  /**
-   * Get monthly income, expense and balance aggregates
-   *
-   * @param months - Number of calendar months to include, counting back from the current month
-   * @returns Rows ordered ascending by month; uses make_interval so the bound is fully parameterized
-   */
   async getMonthlyTrend(
     userId: string,
     months: number,
@@ -311,24 +285,7 @@ export class TransactionRepository {
       GROUP BY TO_CHAR(date, 'YYYY-MM')
       ORDER BY month ASC
     `;
-    const { rows } = await pool.query<MonthlyTrend>(query, [
-      userId,
-      months - 1,
-    ]);
+    const { rows } = await pool.query<MonthlyTrend>(query, [userId, months - 1]);
     return rows;
-  }
-
-  /**
-   * Get a distinct sorted list of category names used by a user
-   */
-  async getCategories(userId: string): Promise<string[]> {
-    const query = `
-      SELECT DISTINCT category
-      FROM transactions
-      WHERE user_id = $1
-      ORDER BY category ASC
-    `;
-    const { rows } = await pool.query<{ category: string }>(query, [userId]);
-    return rows.map((r) => r.category);
   }
 }

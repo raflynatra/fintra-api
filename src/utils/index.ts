@@ -31,4 +31,9 @@ export {
 /**
  * Shared Zod field schemas
  */
-export { emailFieldSchema, passwordFieldSchema } from "./validation";
+export {
+  emailFieldSchema,
+  passwordFieldSchema,
+  amountFieldSchema,
+  categoryFieldSchema,
+} from "./validation";

@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   type VARCHAR(10) NOT NULL CHECK (type IN ('income', 'expense')),
   amount DECIMAL(15, 2) NOT NULL CHECK (amount > 0),
-  category VARCHAR(100) NOT NULL,
+  category_id UUID, -- FK to categories(id) added in 07 (categories created later)
   description TEXT,
   date DATE NOT NULL DEFAULT CURRENT_DATE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type);
-CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category);
+CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
 CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, date DESC);
 
@@ -48,7 +48,7 @@ COMMENT ON COLUMN transactions.id IS 'Unique transaction identifier (UUID)';
 COMMENT ON COLUMN transactions.user_id IS 'Owner of the transaction (FK to users)';
 COMMENT ON COLUMN transactions.type IS 'Transaction type: income or expense';
 COMMENT ON COLUMN transactions.amount IS 'Transaction amount (positive decimal, max 2 decimal places)';
-COMMENT ON COLUMN transactions.category IS 'User-defined category label';
+COMMENT ON COLUMN transactions.category_id IS 'FK to categories(id); NULL = uncategorized';
 COMMENT ON COLUMN transactions.description IS 'Optional free-text description';
 COMMENT ON COLUMN transactions.date IS 'Date the transaction occurred';
 COMMENT ON COLUMN transactions.created_at IS 'Record creation timestamp';

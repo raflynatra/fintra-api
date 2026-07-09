@@ -38,8 +38,6 @@ router.get(
   transactionController.getMonthlyTrend,
 );
 
-router.get("/categories", authenticate, transactionController.getCategories);
-
 // CRUD routes
 router.get(
   "/",

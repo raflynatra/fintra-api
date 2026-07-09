@@ -1,16 +1,22 @@
-import { TransactionDatabaseRow, TransactionResponse } from "./transaction.types";
+import {
+  TransactionDatabaseRow,
+  TransactionResponse,
+} from "./transaction.types";
 
 /**
  * Map a raw database row to the API response shape.
  * Converts snake_case fields to camelCase and normalises amount/date types.
  */
-export function mapToResponse(row: TransactionDatabaseRow): TransactionResponse {
+export function mapToResponse(
+  row: TransactionDatabaseRow,
+): TransactionResponse {
   return {
     id: row.id,
     userId: row.user_id,
     type: row.type,
     amount: parseFloat(row.amount),
-    category: row.category,
+    categoryId: row.category_id,
+    category: row.category_name,
     description: row.description,
     date:
       row.date instanceof Date

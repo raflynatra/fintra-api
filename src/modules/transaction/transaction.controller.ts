@@ -40,7 +40,7 @@ export class TransactionController {
       userId,
       {
         type: query.type,
-        category: query.category,
+        categoryId: query.categoryId,
         dateFrom: query.dateFrom,
         dateTo: query.dateTo,
         amountMin: query.amountMin ? parseFloat(query.amountMin) : undefined,
@@ -183,19 +183,5 @@ export class TransactionController {
     const trend = await this.transactionService.getMonthlyTrend(userId, months);
 
     return sendSuccess(res, trend);
-  });
-
-  /**
-   * Get distinct category names used by the authenticated user
-   *
-   * Endpoint: GET /api/transactions/categories
-   * Response: 200 OK with array of category strings
-   */
-  getCategories = asyncHandler(async (req: Request, res: Response) => {
-    const userId = req.user!.id;
-
-    const categories = await this.transactionService.getCategories(userId);
-
-    return sendSuccess(res, categories);
   });
 }

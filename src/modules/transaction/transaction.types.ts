@@ -5,7 +5,8 @@ export interface TransactionDatabaseRow {
   user_id: string;
   type: TransactionType;
   amount: string; // node-postgres returns DECIMAL as string
-  category: string;
+  category_id: string | null;
+  category_name: string | null; // from LEFT JOIN categories
   description: string | null;
   date: Date;
   created_at: Date;
@@ -17,7 +18,8 @@ export interface TransactionResponse {
   userId: string;
   type: TransactionType;
   amount: number;
-  category: string;
+  categoryId: string | null;
+  category: string | null; // resolved category name
   description: string | null;
   date: string;
   createdAt: string;
@@ -27,7 +29,7 @@ export interface TransactionResponse {
 export interface CreateTransactionRequest {
   type: TransactionType;
   amount: number;
-  category: string;
+  categoryId?: string | null;
   description?: string;
   date?: string;
 }
@@ -35,7 +37,7 @@ export interface CreateTransactionRequest {
 export interface UpdateTransactionRequest {
   type?: TransactionType;
   amount?: number;
-  category?: string;
+  categoryId?: string | null;
   description?: string;
   date?: string;
 }
@@ -44,7 +46,7 @@ export interface ListTransactionsQuery {
   page?: string;
   size?: string;
   type?: TransactionType;
-  category?: string;
+  categoryId?: string;
   dateFrom?: string;
   dateTo?: string;
   amountMin?: string;
@@ -53,7 +55,7 @@ export interface ListTransactionsQuery {
 
 export interface TransactionFilters {
   type?: TransactionType;
-  category?: string;
+  categoryId?: string;
   dateFrom?: string;
   dateTo?: string;
   amountMin?: number;
@@ -69,7 +71,8 @@ export interface TransactionSummary {
 }
 
 export interface CategorySummary {
-  category: string;
+  categoryId: string | null;
+  category: string | null;
   type: TransactionType;
   total: number;
   count: number;

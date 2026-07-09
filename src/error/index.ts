@@ -41,3 +41,20 @@ export { ValidationError } from "./custom-errors";
  * - TransactionNotFoundError: transaction doesn't exist or belongs to another user
  */
 export { TransactionNotFoundError } from "./custom-errors";
+
+/**
+ * Category errors
+ * - CategoryNotFoundError: category doesn't exist / not available to the user
+ * - CategoryAlreadyExistsError: duplicate name/type for the user
+ */
+export {
+  CategoryNotFoundError,
+  CategoryAlreadyExistsError,
+} from "./custom-errors";
+
+/**
+ * Budget errors
+ * - BudgetNotFoundError: budget doesn't exist or belongs to another user
+ * - BudgetAlreadyExistsError: duplicate budget for a category and period
+ */
+export { BudgetNotFoundError, BudgetAlreadyExistsError } from "./custom-errors";

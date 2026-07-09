@@ -130,6 +130,46 @@ export class TransactionNotFoundError extends BaseError {
 }
 
 /**
+ * Requested category doesn't exist (or isn't available to this user).
+ * Status: 404 · Code: CATEGORY_NOT_FOUND
+ */
+export class CategoryNotFoundError extends BaseError {
+  constructor(message = "Category not found") {
+    super(message, HttpStatus.NOT_FOUND, ErrorCode.CATEGORY_NOT_FOUND);
+  }
+}
+
+/**
+ * A category with the same name/type already exists for this user.
+ * Status: 409 · Code: CATEGORY_ALREADY_EXISTS
+ */
+export class CategoryAlreadyExistsError extends BaseError {
+  constructor(message = "Category already exists") {
+    super(message, HttpStatus.CONFLICT, ErrorCode.CATEGORY_ALREADY_EXISTS);
+  }
+}
+
+/**
+ * Requested budget doesn't exist or belongs to another user.
+ * Status: 404 · Code: BUDGET_NOT_FOUND
+ */
+export class BudgetNotFoundError extends BaseError {
+  constructor(message = "Budget not found") {
+    super(message, HttpStatus.NOT_FOUND, ErrorCode.BUDGET_NOT_FOUND);
+  }
+}
+
+/**
+ * A budget already exists for this category and period.
+ * Status: 409 · Code: BUDGET_ALREADY_EXISTS
+ */
+export class BudgetAlreadyExistsError extends BaseError {
+  constructor(message = "A budget already exists for this category and period") {
+    super(message, HttpStatus.CONFLICT, ErrorCode.BUDGET_ALREADY_EXISTS);
+  }
+}
+
+/**
  * Google ID token could not be verified (bad signature, audience, or expiry).
  * Status: 401 · Code: OAUTH_TOKEN_INVALID
  */
