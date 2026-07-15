@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction, RequestHandler } from "express";
 import { ZodError, ZodSchema } from "zod";
 import { ValidationError } from "@/error/custom-errors";
 import { logWarn } from "@/configs/logger";
@@ -11,7 +11,11 @@ import { logWarn } from "@/configs/logger";
  * router.post('/register', validate(registerSchema), controller.register);
  */
 export const validate = (schema: ZodSchema) => {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+  const middleware = async (
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ) => {
     try {
       await schema.parseAsync({
         body: req.body,
@@ -51,4 +55,17 @@ export const validate = (schema: ZodSchema) => {
       }
     }
   };
+
+  // Expose the schema on the middleware so tooling (e.g. the OpenAPI
+  // generator) can introspect a route's expected body/params/query/cookies.
+  (middleware as ValidateMiddleware).schema = schema;
+
+  return middleware;
+};
+
+/**
+ * A `validate()` middleware with its Zod schema attached for introspection.
+ */
+export type ValidateMiddleware = RequestHandler & {
+  schema: ZodSchema;
 };

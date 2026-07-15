@@ -4,6 +4,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { CORS_OPTIONS } from "./constants";
 import { conditionalRequestLogger } from "./middlewares/request-logger-middleware";
+import { mountApiDocs } from "./middlewares/docs-middleware";
 import { registerRoutes } from "./register-routes";
 import { logInfo } from "./configs/logger";
 
@@ -20,6 +21,11 @@ export function createApp(): Express {
   logInfo("Initializing Express application");
 
   app.use(conditionalRequestLogger);
+
+  // Swagger UI serves inline scripts/styles that helmet's default CSP blocks,
+  // so mount the docs before helmet. The docs UI is static (no secrets).
+  mountApiDocs(app);
+
   // JSON-only API: rely on helmet's secure defaults (incl. its default CSP)
   // rather than script/style CSP directives meant for HTML-serving apps.
   app.use(

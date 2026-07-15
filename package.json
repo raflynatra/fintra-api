@@ -7,6 +7,7 @@
     "dev": "nodemon",
     "build": "tsc && tsc-alias",
     "start": "node dist/main.js",
+    "openapi": "tsx scripts/generate-openapi.ts",
     "test": "jest"
   },
   "jest": {
@@ -27,6 +28,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.16.3",
+    "swagger-ui-express": "^5.0.1",
     "uuid": "^13.0.0",
     "winston": "^3.19.0",
     "zod": "^4.3.5"
@@ -44,6 +46,7 @@
     "@types/node": "^25.0.3",
     "@types/pg": "^8.16.0",
     "@types/supertest": "^6.0.3",
+    "@types/swagger-ui-express": "^4.1.8",
     "@types/uuid": "^11.0.0",
     "babel-jest": "^30.2.0",
     "jest": "^30.2.0",
