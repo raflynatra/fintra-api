@@ -3,6 +3,7 @@ import { Express, Router } from "express";
 import { authRouter } from "./modules/auth/auth.routes";
 import { userRouter } from "./modules/user/user.routes";
 import { transactionRouter } from "./modules/transaction/transaction.routes";
+import { accountRouter } from "./modules/account";
 import { categoryRouter } from "./modules/category";
 import { budgetRouter } from "./modules/budget";
 
@@ -22,6 +23,7 @@ export const API_ROUTES = [
   { path: "/api/auth", router: authRouter, tag: "Auth" },
   { path: "/api/users", router: userRouter, tag: "Users" },
   { path: "/api/transactions", router: transactionRouter, tag: "Transactions" },
+  { path: "/api/accounts", router: accountRouter, tag: "Accounts" },
   { path: "/api/categories", router: categoryRouter, tag: "Categories" },
   { path: "/api/budgets", router: budgetRouter, tag: "Budgets" },
 ] as const satisfies ReadonlyArray<{ path: string; router: Router; tag: string }>;

@@ -17,6 +17,10 @@ export function mapToResponse(
     amount: parseFloat(row.amount),
     categoryId: row.category_id,
     category: row.category_name,
+    accountId: row.account_id,
+    account: row.account_name,
+    toAccountId: row.to_account_id,
+    toAccount: row.to_account_name,
     description: row.description,
     date:
       row.date instanceof Date

@@ -130,6 +130,65 @@ export class TransactionNotFoundError extends BaseError {
 }
 
 /**
+ * A transfer's source and destination accounts must differ.
+ * Status: 422 · Code: TRANSFER_SAME_ACCOUNT
+ */
+export class TransferSameAccountError extends BaseError {
+  constructor(
+    message = "A transfer's source and destination must be different accounts",
+  ) {
+    super(
+      message,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      ErrorCode.TRANSFER_SAME_ACCOUNT,
+    );
+  }
+}
+
+/**
+ * A transaction cannot be converted into or out of a transfer — the shapes
+ * differ, so the conversion is ambiguous.
+ * Status: 409 · Code: TRANSFER_TYPE_IMMUTABLE
+ */
+export class TransferTypeImmutableError extends BaseError {
+  constructor(
+    message = "A transaction cannot be changed into or out of a transfer",
+  ) {
+    super(message, HttpStatus.CONFLICT, ErrorCode.TRANSFER_TYPE_IMMUTABLE);
+  }
+}
+
+/**
+ * Requested account doesn't exist or belongs to another user.
+ * Status: 404 · Code: ACCOUNT_NOT_FOUND
+ */
+export class AccountNotFoundError extends BaseError {
+  constructor(message = "Account not found") {
+    super(message, HttpStatus.NOT_FOUND, ErrorCode.ACCOUNT_NOT_FOUND);
+  }
+}
+
+/**
+ * An active account with the same name already exists for this user.
+ * Status: 409 · Code: ACCOUNT_ALREADY_EXISTS
+ */
+export class AccountAlreadyExistsError extends BaseError {
+  constructor(message = "Account already exists") {
+    super(message, HttpStatus.CONFLICT, ErrorCode.ACCOUNT_ALREADY_EXISTS);
+  }
+}
+
+/**
+ * The referenced account is archived and can no longer take transactions.
+ * Status: 409 · Code: ACCOUNT_ARCHIVED
+ */
+export class AccountArchivedError extends BaseError {
+  constructor(message = "Account is archived") {
+    super(message, HttpStatus.CONFLICT, ErrorCode.ACCOUNT_ARCHIVED);
+  }
+}
+
+/**
  * Requested category doesn't exist (or isn't available to this user).
  * Status: 404 · Code: CATEGORY_NOT_FOUND
  */

@@ -1,4 +1,5 @@
 import { pool } from "@/configs";
+import { ValidationError } from "@/error";
 import {
   TransactionDatabaseRow,
   CreateTransactionRequest,
@@ -9,17 +10,31 @@ import {
   MonthlyTrend,
 } from "./transaction.types";
 
-// Columns for a transaction joined with its category name.
+// Columns for a transaction joined with its category and account names.
 const SELECT_COLUMNS = `
   t.id, t.user_id, t.type, t.amount, t.category_id,
-  c.name AS category_name, t.description, t.date, t.created_at, t.updated_at
+  c.name AS category_name,
+  t.account_id, a.name AS account_name,
+  t.to_account_id, ta.name AS to_account_name,
+  t.description, t.date, t.created_at, t.updated_at
 `;
 
-// RETURNING clause for mutations; resolves category_name via a subquery so we
+// Joins that resolve the names selected above. Paired with SELECT_COLUMNS.
+const SELECT_JOINS = `
+  LEFT JOIN categories c ON c.id = t.category_id
+  LEFT JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN accounts ta ON ta.id = t.to_account_id
+`;
+
+// RETURNING clause for mutations; resolves the names via subqueries so we
 // don't need a join on INSERT/UPDATE/DELETE.
 const RETURNING_COLUMNS = `
   id, user_id, type, amount, category_id,
   (SELECT name FROM categories WHERE id = category_id) AS category_name,
+  account_id,
+  (SELECT name FROM accounts WHERE id = account_id) AS account_name,
+  to_account_id,
+  (SELECT name FROM accounts WHERE id = to_account_id) AS to_account_name,
   description, date, created_at, updated_at
 `;
 
@@ -35,7 +50,7 @@ export class TransactionRepository {
     const query = `
       SELECT ${SELECT_COLUMNS}
       FROM transactions t
-      LEFT JOIN categories c ON c.id = t.category_id
+      ${SELECT_JOINS}
       WHERE t.id = $1 AND t.user_id = $2
     `;
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
@@ -60,6 +75,14 @@ export class TransactionRepository {
     if (filters.categoryId) {
       values.push(filters.categoryId);
       conditions.push(`t.category_id = $${values.length}`);
+    }
+
+    // Match both sides so an account's ledger includes transfers *into* it.
+    if (filters.accountId) {
+      values.push(filters.accountId);
+      conditions.push(
+        `(t.account_id = $${values.length} OR t.to_account_id = $${values.length})`,
+      );
     }
 
     if (filters.dateFrom) {
@@ -94,7 +117,7 @@ export class TransactionRepository {
     const dataQuery = `
       SELECT ${SELECT_COLUMNS}
       FROM transactions t
-      LEFT JOIN categories c ON c.id = t.category_id
+      ${SELECT_JOINS}
       WHERE ${where}
       ORDER BY t.date DESC, t.created_at DESC
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}
@@ -120,8 +143,8 @@ export class TransactionRepository {
     payload: CreateTransactionRequest,
   ): Promise<TransactionDatabaseRow> {
     const query = `
-      INSERT INTO transactions (user_id, type, amount, category_id, description, date, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+      INSERT INTO transactions (user_id, type, amount, category_id, account_id, to_account_id, description, date, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
       RETURNING ${RETURNING_COLUMNS}
     `;
     const { rows } = await pool.query<TransactionDatabaseRow>(query, [
@@ -129,6 +152,8 @@ export class TransactionRepository {
       payload.type,
       payload.amount,
       payload.categoryId ?? null,
+      payload.accountId,
+      payload.toAccountId ?? null,
       payload.description ?? null,
       payload.date ?? new Date().toISOString().split("T")[0],
     ]);
@@ -158,6 +183,16 @@ export class TransactionRepository {
       fields.push(`category_id = $${values.length}`);
     }
 
+    if (payload.accountId !== undefined) {
+      values.push(payload.accountId);
+      fields.push(`account_id = $${values.length}`);
+    }
+
+    if (payload.toAccountId !== undefined) {
+      values.push(payload.toAccountId);
+      fields.push(`to_account_id = $${values.length}`);
+    }
+
     if (payload.description !== undefined) {
       values.push(payload.description);
       fields.push(`description = $${values.length}`);
@@ -169,7 +204,7 @@ export class TransactionRepository {
     }
 
     if (fields.length === 0) {
-      throw new Error("No fields to update");
+      throw new ValidationError("No fields provided for update");
     }
 
     const query = `
@@ -249,6 +284,8 @@ export class TransactionRepository {
 
   /**
    * Totals and counts grouped by category and type, ordered by total descending.
+   * Transfers are excluded: they are neither income nor spend, and would form a
+   * meaningless uncategorized bucket of their own.
    */
   async getCategorySummary(userId: string): Promise<CategorySummary[]> {
     const query = `
@@ -261,6 +298,7 @@ export class TransactionRepository {
       FROM transactions t
       LEFT JOIN categories c ON c.id = t.category_id
       WHERE t.user_id = $1
+        AND t.type <> 'transfer'
       GROUP BY t.category_id, c.name, t.type
       ORDER BY total DESC
     `;

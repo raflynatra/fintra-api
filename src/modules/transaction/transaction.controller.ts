@@ -29,7 +29,7 @@ export class TransactionController {
    * Get paginated transactions with optional filters
    *
    * Endpoint: GET /api/transactions
-   * Query: page, size, type, category, dateFrom, dateTo, amountMin, amountMax
+   * Query: page, size, type, categoryId, accountId, dateFrom, dateTo, amountMin, amountMax
    * Response: 200 OK with paginated transaction list
    */
   getAll = asyncHandler(async (req: Request, res: Response) => {
@@ -41,6 +41,7 @@ export class TransactionController {
       {
         type: query.type,
         categoryId: query.categoryId,
+        accountId: query.accountId,
         dateFrom: query.dateFrom,
         dateTo: query.dateTo,
         amountMin: query.amountMin ? parseFloat(query.amountMin) : undefined,
@@ -74,7 +75,8 @@ export class TransactionController {
    * Create a new transaction
    *
    * Endpoint: POST /api/transactions
-   * Body: { type, amount, category, description?, date? }
+   * Body: { type, amount, accountId, description?, date? } plus
+   *       categoryId? for income/expense, or toAccountId for a transfer
    * Response: 201 Created with transaction data
    */
   create = asyncHandler(async (req: Request, res: Response) => {
@@ -90,7 +92,8 @@ export class TransactionController {
    * Update an existing transaction
    *
    * Endpoint: PUT /api/transactions/:id
-   * Body: { type?, amount?, category?, description?, date? }
+   * Body: { type?, amount?, categoryId?, accountId?, toAccountId?, description?, date? }
+   * Note: a transaction cannot be converted into or out of a transfer.
    * Response: 200 OK with updated transaction data
    */
   update = asyncHandler(async (req: Request, res: Response) => {

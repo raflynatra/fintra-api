@@ -5,8 +5,10 @@ const transactionIdSchema = z.uuid("Invalid transaction ID format");
 
 const categoryIdSchema = z.uuid("Invalid category ID format");
 
-const typeSchema = z.enum(["income", "expense"], {
-  message: "Type must be either 'income' or 'expense'",
+const accountIdSchema = z.uuid("Invalid account ID format");
+
+const typeSchema = z.enum(["income", "expense", "transfer"], {
+  message: "Type must be one of: income, expense, transfer",
 });
 
 const amountSchema = amountFieldSchema;
@@ -22,27 +24,75 @@ const dateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
   .optional();
 
+// Fields every transaction shape carries.
+const commonTransactionFields = {
+  amount: amountSchema,
+  accountId: accountIdSchema,
+  description: descriptionSchema,
+  date: dateSchema,
+};
+
+/**
+ * A transfer is a single row: money leaves `accountId` and lands in
+ * `toAccountId`, and it has no category. Income and expense have a category and
+ * no destination.
+ *
+ * The wrong-shape keys are typed z.undefined() rather than relying on a plain
+ * z.object (which would silently strip them) or .strict() (which would reject
+ * any unknown key, changing behaviour for existing clients). A silent drop is
+ * worse than a 422.
+ */
 export const createTransactionSchema = z.object({
-  body: z.object({
-    type: typeSchema,
-    amount: amountSchema,
-    categoryId: categoryIdSchema.optional(),
-    description: descriptionSchema,
-    date: dateSchema,
-  }),
+  body: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("income"),
+      ...commonTransactionFields,
+      categoryId: categoryIdSchema.optional(),
+      toAccountId: z.undefined({
+        message: "toAccountId is only valid when type is 'transfer'",
+      }),
+    }),
+    z.object({
+      type: z.literal("expense"),
+      ...commonTransactionFields,
+      categoryId: categoryIdSchema.optional(),
+      toAccountId: z.undefined({
+        message: "toAccountId is only valid when type is 'transfer'",
+      }),
+    }),
+    z.object({
+      type: z.literal("transfer"),
+      ...commonTransactionFields,
+      toAccountId: accountIdSchema,
+      categoryId: z.undefined({
+        message: "categoryId is not allowed on a transfer",
+      }),
+    }),
+  ]),
 });
 
+/**
+ * A PUT body may omit `type` entirely, so a discriminated union can't express
+ * it — the service enforces shape against the existing row instead.
+ */
 export const updateTransactionSchema = z.object({
   params: z.object({
     id: transactionIdSchema,
   }),
-  body: z.object({
-    type: typeSchema.optional(),
-    amount: amountSchema.optional(),
-    categoryId: categoryIdSchema.nullish(),
-    description: descriptionSchema,
-    date: dateSchema,
-  }),
+  body: z
+    .object({
+      type: typeSchema.optional(),
+      amount: amountSchema.optional(),
+      categoryId: categoryIdSchema.nullish(),
+      accountId: accountIdSchema.optional(),
+      // Not .nullish(): a transfer's destination can change but never be removed.
+      toAccountId: accountIdSchema.optional(),
+      description: descriptionSchema,
+      date: dateSchema,
+    })
+    .refine((body) => Object.keys(body).length > 0, {
+      message: "At least one field must be provided",
+    }),
 });
 
 export const getTransactionSchema = z.object({
@@ -71,8 +121,9 @@ export const listTransactionsSchema = z.object({
       .default("10")
       .transform((val) => parseInt(val, 10))
       .pipe(z.number().int().positive().min(1).max(100)),
-    type: z.enum(["income", "expense"]).optional(),
-    categoryId: z.uuid("Invalid category ID format").optional(),
+    type: typeSchema.optional(),
+    categoryId: categoryIdSchema.optional(),
+    accountId: accountIdSchema.optional(),
     dateFrom: dateSchema,
     dateTo: dateSchema,
     amountMin: z

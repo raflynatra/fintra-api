@@ -43,6 +43,28 @@ export { ValidationError } from "./custom-errors";
 export { TransactionNotFoundError } from "./custom-errors";
 
 /**
+ * Transfer errors
+ * - TransferSameAccountError: source and destination are the same account
+ * - TransferTypeImmutableError: cannot convert a transaction into/out of a transfer
+ */
+export {
+  TransferSameAccountError,
+  TransferTypeImmutableError,
+} from "./custom-errors";
+
+/**
+ * Account errors
+ * - AccountNotFoundError: account doesn't exist or belongs to another user
+ * - AccountAlreadyExistsError: duplicate active name for the user
+ * - AccountArchivedError: account is archived and rejects new transactions
+ */
+export {
+  AccountNotFoundError,
+  AccountAlreadyExistsError,
+  AccountArchivedError,
+} from "./custom-errors";
+
+/**
  * Category errors
  * - CategoryNotFoundError: category doesn't exist / not available to the user
  * - CategoryAlreadyExistsError: duplicate name/type for the user

@@ -1,11 +1,23 @@
 import { TransactionRepository } from "./transaction.repository";
 import { CategoryRepository } from "@/modules/category";
-import { TransactionNotFoundError, CategoryNotFoundError } from "@/error";
+import { AccountRepository } from "@/modules/account";
+import {
+  BaseError,
+  TransactionNotFoundError,
+  CategoryNotFoundError,
+  AccountNotFoundError,
+  AccountArchivedError,
+  TransferSameAccountError,
+  TransferTypeImmutableError,
+  ValidationError,
+} from "@/error";
 import { logError, logWarn } from "@/configs";
 import { calculatePagination, PaginationMetadata } from "@/utils";
 import { mapToResponse } from "./transaction.utils";
 import {
   TransactionResponse,
+  TransactionType,
+  TransactionDatabaseRow,
   CreateTransactionRequest,
   UpdateTransactionRequest,
   TransactionFilters,
@@ -16,15 +28,17 @@ import {
 
 /**
  * Transaction Service
- * Handles all business logic for income and expense transactions
+ * Handles all business logic for income, expense and transfer transactions
  */
 export class TransactionService {
   private transactionRepo: TransactionRepository;
   private categoryRepo: CategoryRepository;
+  private accountRepo: AccountRepository;
 
   constructor() {
     this.transactionRepo = new TransactionRepository();
     this.categoryRepo = new CategoryRepository();
+    this.accountRepo = new AccountRepository();
   }
 
   /**
@@ -43,6 +57,30 @@ export class TransactionService {
     if (!exists) {
       logWarn("Transaction category not found", { userId, categoryId });
       throw new CategoryNotFoundError("Transaction category does not exist");
+    }
+  }
+
+  /**
+   * Ensure a referenced account exists, belongs to the user, and is still
+   * active. Uses findArchivedStatus (a plain PK lookup) rather than a full read
+   * so a write never pays for a balance computation.
+   */
+  private async assertAccount(userId: string, accountId: string): Promise<void> {
+    const isArchived = await this.accountRepo.findArchivedStatus(
+      userId,
+      accountId,
+    );
+
+    if (isArchived === null) {
+      logWarn("Transaction account not found", { userId, accountId });
+      throw new AccountNotFoundError("Transaction account does not exist");
+    }
+
+    if (isArchived) {
+      logWarn("Transaction account archived", { userId, accountId });
+      throw new AccountArchivedError(
+        "Cannot book a transaction against an archived account",
+      );
     }
   }
 
@@ -101,7 +139,8 @@ export class TransactionService {
   }
 
   /**
-   * Create a new transaction for a user
+   * Create a new transaction for a user.
+   * A transfer must name two distinct, active accounts and carries no category.
    *
    * @returns The newly created transaction
    */
@@ -110,20 +149,35 @@ export class TransactionService {
     payload: CreateTransactionRequest,
   ): Promise<TransactionResponse> {
     try {
-      await this.assertCategory(userId, payload.categoryId);
+      await this.assertAccount(userId, payload.accountId);
+
+      if (payload.type === "transfer") {
+        if (payload.toAccountId === payload.accountId) {
+          logWarn("Create transfer failed - same account", { userId });
+          throw new TransferSameAccountError();
+        }
+        await this.assertAccount(userId, payload.toAccountId);
+      } else {
+        await this.assertCategory(userId, payload.categoryId);
+      }
+
       const transaction = await this.transactionRepo.create(userId, payload);
       return mapToResponse(transaction);
     } catch (error) {
-      if (error instanceof CategoryNotFoundError) throw error;
+      // Every typed error in @/error extends BaseError and is already
+      // operational — only unexpected failures deserve an error log.
+      if (error instanceof BaseError) throw error;
       logError("Create transaction failed", error, { userId });
       throw error;
     }
   }
 
   /**
-   * Update an existing transaction
+   * Update an existing transaction. A transaction cannot be converted into or
+   * out of a transfer — the shapes differ, so the conversion is ambiguous.
    *
    * @throws TransactionNotFoundError if the transaction does not exist or belongs to another user
+   * @throws TransferTypeImmutableError if the update would change a transfer into another type, or vice versa
    */
   async update(
     id: string,
@@ -131,7 +185,38 @@ export class TransactionService {
     payload: UpdateTransactionRequest,
   ): Promise<TransactionResponse> {
     try {
-      await this.assertCategory(userId, payload.categoryId);
+      const existing = await this.transactionRepo.findById(id, userId);
+
+      if (!existing) {
+        logWarn("Update transaction failed - not found", { id, userId });
+        throw new TransactionNotFoundError("Transaction not found");
+      }
+
+      this.assertTransferTypeUnchanged(existing.type, payload.type, {
+        id,
+        userId,
+      });
+
+      if (payload.accountId !== undefined) {
+        await this.assertAccount(userId, payload.accountId);
+      }
+
+      const nextType = payload.type ?? existing.type;
+
+      if (nextType === "transfer") {
+        await this.assertTransferShape(id, userId, payload, existing);
+      } else {
+        if (payload.toAccountId !== undefined) {
+          throw new ValidationError("Validation failed", [
+            {
+              field: "body.toAccountId",
+              message: "toAccountId is only allowed on a transfer",
+            },
+          ]);
+        }
+        await this.assertCategory(userId, payload.categoryId);
+      }
+
       const updated = await this.transactionRepo.updateById(id, userId, payload);
 
       if (!updated) {
@@ -141,17 +226,62 @@ export class TransactionService {
 
       return mapToResponse(updated);
     } catch (error) {
-      if (
-        error instanceof TransactionNotFoundError ||
-        error instanceof CategoryNotFoundError
-      ) {
-        throw error;
-      }
+      if (error instanceof BaseError) throw error;
       logError("Update transaction failed - unexpected error", error, {
         id,
         userId,
       });
       throw error;
+    }
+  }
+
+  /**
+   * A transfer and an income/expense are different shapes, so converting
+   * between them is ambiguous (which account? which category?) and rejected.
+   * Changing income to expense, or back, stays allowed.
+   */
+  private assertTransferTypeUnchanged(
+    existingType: TransactionType,
+    nextType: TransactionType | undefined,
+    context: { id: string; userId: string },
+  ): void {
+    if (nextType === undefined || nextType === existingType) return;
+
+    if (nextType === "transfer" || existingType === "transfer") {
+      logWarn("Update transaction failed - transfer type is immutable", context);
+      throw new TransferTypeImmutableError();
+    }
+  }
+
+  /**
+   * Validate the fields an update may touch on a transfer: no category, and a
+   * destination that is owned, active, and distinct from the source.
+   */
+  private async assertTransferShape(
+    id: string,
+    userId: string,
+    payload: UpdateTransactionRequest,
+    existing: TransactionDatabaseRow,
+  ): Promise<void> {
+    if (payload.categoryId) {
+      throw new ValidationError("Validation failed", [
+        {
+          field: "body.categoryId",
+          message: "categoryId is not allowed on a transfer",
+        },
+      ]);
+    }
+
+    if (payload.toAccountId !== undefined) {
+      await this.assertAccount(userId, payload.toAccountId);
+    }
+
+    const nextAccountId = payload.accountId ?? existing.account_id;
+    const nextToAccountId = payload.toAccountId ?? existing.to_account_id;
+
+    if (nextToAccountId === nextAccountId) {
+      logWarn("Update transfer failed - same account", { id, userId });
+      throw new TransferSameAccountError();
     }
   }
 

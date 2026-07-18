@@ -32,10 +32,15 @@ export const validate = (schema: ZodSchema) => {
             issue.path.length > 1
               ? issue.path.slice(1).join(".") || "body"
               : issue.path;
-          const message =
-            issue.code === "invalid_type" && issue.input === undefined
-              ? `${field} is required`
-              : issue.message;
+          // A missing value reads better as "x is required" than Zod's default.
+          // `expected: "undefined"` is the opposite case — the field must be
+          // absent — so its own message has to survive.
+          const isMissingValue =
+            issue.code === "invalid_type" &&
+            issue.input === undefined &&
+            issue.expected !== "undefined";
+
+          const message = isMissingValue ? `${field} is required` : issue.message;
 
           return {
             field: issue.path.join("."),
