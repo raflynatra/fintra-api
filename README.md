@@ -6,10 +6,11 @@ A RESTful API for tracking daily income and expenses, built with Node.js, Expres
 
 - **Authentication** — JWT access tokens (Bearer) + rotating refresh tokens stored as an HttpOnly cookie, bcrypt password hashing, and a change-password flow that revokes all sessions
 - **Google OAuth** — Sign in with a Google ID token alongside email/password
-- **Transaction Management** — Create, read, update, and delete user-scoped income/expense transactions
+- **Transaction Management** — Create, read, update, and delete user-scoped income/expense/transfer transactions
+- **Accounts & Transfers** — Cash, bank, e-wallet and credit-card accounts with balances derived from their transactions, plus transfers that move money between them without counting as income or spend
 - **Categories & Budgets** — User-defined categories and per-category (or overall) monthly budgets with spend-vs-limit progress
 - **Financial Analytics** — All-time and date-range summaries, per-category breakdowns, and monthly trends
-- **Filtering & Pagination** — Filter transactions by type, category, date range, and amount, with paginated list responses
+- **Filtering & Pagination** — Filter transactions by type, category, account, date range, and amount, with paginated list responses
 - **Validation** — Type-safe request validation using Zod schemas
 - **OpenAPI & Swagger UI** — Spec generated straight from the Zod schemas; browsable docs and one-click Postman import
 - **Structured Logging** — Winston logging with console (dev) and file (prod) transports
@@ -69,18 +70,18 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 LOG_LEVEL=debug
 ```
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | Required |
-| `JWT_SECRET_KEY` | Secret for signing access tokens | Required |
-| `JWT_REFRESH_SECRET_KEY` | Secret reserved for refresh-token handling | Required |
-| `NODE_ENV` | `development` or `production` | `development` |
-| `API_PORT` | Port for the API server | `3000` |
-| `JWT_ACCESS_EXPIRY` | Access token expiry (seconds) | `900` (15 min) |
-| `JWT_REFRESH_EXPIRY` | Refresh token expiry (seconds) | `604800` (7 days) |
-| `ALLOWED_ORIGINS` | Comma-separated CORS origins | `http://localhost:3000` |
-| `LOG_LEVEL` | `error` \| `warn` \| `info` \| `http` \| `debug` | `debug` |
-| `DB_SSL_REJECT_UNAUTHORIZED` | Set to `false` to disable SSL cert verification (production only) | `true` |
+| Variable                     | Description                                                       | Default                 |
+| ---------------------------- | ----------------------------------------------------------------- | ----------------------- |
+| `DATABASE_URL`               | PostgreSQL connection string                                      | Required                |
+| `JWT_SECRET_KEY`             | Secret for signing access tokens                                  | Required                |
+| `JWT_REFRESH_SECRET_KEY`     | Secret reserved for refresh-token handling                        | Required                |
+| `NODE_ENV`                   | `development` or `production`                                     | `development`           |
+| `API_PORT`                   | Port for the API server                                           | `3000`                  |
+| `JWT_ACCESS_EXPIRY`          | Access token expiry (seconds)                                     | `900` (15 min)          |
+| `JWT_REFRESH_EXPIRY`         | Refresh token expiry (seconds)                                    | `604800` (7 days)       |
+| `ALLOWED_ORIGINS`            | Comma-separated CORS origins                                      | `http://localhost:3000` |
+| `LOG_LEVEL`                  | `error` \| `warn` \| `info` \| `http` \| `debug`                  | `debug`                 |
+| `DB_SSL_REJECT_UNAUTHORIZED` | Set to `false` to disable SSL cert verification (production only) | `true`                  |
 
 > Secrets are validated at startup — the app refuses to boot if a required JWT secret or `DATABASE_URL` is missing. Generate a secret with:
 > `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`
@@ -105,6 +106,7 @@ psql -U postgres -d fintra_db -f database/05_simplify_users_soft_delete.sql
 psql -U postgres -d fintra_db -f database/06_add_oauth_to_users.sql
 psql -U postgres -d fintra_db -f database/07_create_categories_table.sql
 psql -U postgres -d fintra_db -f database/08_create_budgets_table.sql
+psql -U postgres -d fintra_db -f database/09_create_accounts_table.sql
 ```
 
 > With Docker Compose, the `database/` folder is mounted at `/docker-entrypoint-initdb.d`, so Postgres runs these automatically in order on first startup. Re-run them with `docker compose down -v && docker compose up` (drops the data volume).
@@ -121,13 +123,13 @@ npm test         # run Jest tests
 
 The server starts on `http://localhost:3000` (or your configured port). Health check: `GET /api/health`.
 
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start development server with hot reload |
-| `npm run build` | Compile TypeScript to `dist/` |
-| `npm start` | Start the compiled production server |
+| Script            | Description                                             |
+| ----------------- | ------------------------------------------------------- |
+| `npm run dev`     | Start development server with hot reload                |
+| `npm run build`   | Compile TypeScript to `dist/`                           |
+| `npm start`       | Start the compiled production server                    |
 | `npm run openapi` | Regenerate `openapi.json` from the routers' Zod schemas |
-| `npm test` | Run the Jest test suite |
+| `npm test`        | Run the Jest test suite                                 |
 
 ## 📚 API Documentation
 
@@ -156,6 +158,7 @@ npm run openapi   # writes openapi.json at the repo root
 Re-run `npm run openapi` after changing any route or validation schema.
 
 ### Authentication
+
 - `POST /api/auth/register` — Register a new user (`204`)
 - `POST /api/auth/login` — Login; returns an access token and sets the refresh cookie
 - `POST /api/auth/google` — Login with a Google ID token; returns an access token and sets the refresh cookie
@@ -172,8 +175,9 @@ All user endpoints act on the authenticated account — there is no `:id` param,
 - `DELETE /api/users/me` — Delete the logged-in user's account
 
 ### Transactions
-- `POST /api/transactions` — Create a transaction
-- `GET /api/transactions` — List transactions (filter by `type`, `categoryId`, `dateFrom`/`dateTo`, `amountMin`/`amountMax`; paginated via `page`/`size`)
+
+- `POST /api/transactions` — Create a transaction. For `income`/`expense`: `type`, `amount`, `accountId`, optional `categoryId`. For a `transfer`: `type`, `amount`, `accountId` (source), `toAccountId` (destination) — no `categoryId`.
+- `GET /api/transactions` — List transactions (filter by `type`, `categoryId`, `accountId`, `dateFrom`/`dateTo`, `amountMin`/`amountMax`; paginated via `page`/`size`). Filtering by `accountId` matches both sides of a transfer, so an account's ledger includes money moved _into_ it.
 - `GET /api/transactions/:id` — Get a transaction by ID
 - `PUT /api/transactions/:id` — Update a transaction
 - `DELETE /api/transactions/:id` — Delete a transaction
@@ -182,12 +186,26 @@ All user endpoints act on the authenticated account — there is no `:id` param,
 - `GET /api/transactions/summary/categories` — Per-category breakdown
 - `GET /api/transactions/trend/monthly` — Monthly income/expense trend (`months`, default 12)
 
+> Transfers are excluded from every summary and trend endpoint: moving your own money between accounts is neither income nor spend.
+
+### Accounts
+
+- `GET /api/accounts` — List accounts, each with its current balance (`?includeArchived=true` to include archived ones)
+- `POST /api/accounts` — Create an account (`name`, `type` — one of `cash`/`bank`/`ewallet`/`credit_card` — optional `initialBalance`, which may be negative)
+- `GET /api/accounts/:id` — Get an account by ID, with its balance
+- `PUT /api/accounts/:id` — Update `name`, `type`, `initialBalance`, or `isArchived` (pass `isArchived: false` to un-archive)
+- `DELETE /api/accounts/:id` — Archive an account (soft delete — its transaction history is kept, and it stops accepting new transactions)
+
+Balances are **derived, never stored**: an account's balance is its `initialBalance` plus every movement in or out, so it can't drift out of sync with the transactions themselves.
+
 ### Categories
+
 - `GET /api/categories` — List the user's categories (filter by `type`)
 - `POST /api/categories` — Create a category (`name`, `type`)
 - `DELETE /api/categories/:id` — Delete a category
 
 ### Budgets
+
 - `GET /api/budgets` — List budgets (filter by `periodStart`)
 - `POST /api/budgets` — Create a budget (`amount`, `periodStart`, optional `categoryId` — omit for an overall budget)
 - `GET /api/budgets/progress` — Spend-vs-limit progress for all budgets
@@ -276,7 +294,8 @@ fintra-api/
 │   ├── 05_simplify_users_soft_delete.sql
 │   ├── 06_add_oauth_to_users.sql
 │   ├── 07_create_categories_table.sql
-│   └── 08_create_budgets_table.sql
+│   ├── 08_create_budgets_table.sql
+│   └── 09_create_accounts_table.sql
 ├── docs/
 │   └── API_RESPONSE_STANDARDS.md
 ├── docker/                      # Docker assets
@@ -303,15 +322,17 @@ Path alias `@/` maps to `src/` (configured in `tsconfig.json` and `tsc-alias`).
 ## 📊 Response Format
 
 ### Success
+
 ```json
 {
   "success": true,
-  "data": { },
+  "data": {},
   "message": "Operation successful"
 }
 ```
 
 ### Paginated
+
 ```json
 {
   "success": true,
@@ -329,6 +350,7 @@ Path alias `@/` maps to `src/` (configured in `tsconfig.json` and `tsc-alias`).
 ```
 
 ### Error
+
 ```json
 {
   "success": false,
@@ -347,10 +369,11 @@ Shipped:
 - ✅ **Google OAuth login** alongside email/password
 - ✅ **Categories** — user-defined income/expense categories
 - ✅ **Budgets** — per-category and overall monthly limits with spend-vs-limit progress
+- ✅ **Accounts & transfers** — cash/bank/e-wallet/credit-card accounts with derived balances, and transfers between them
 
 Planned:
 
-- **Insights** — overspend alerts, category breakdowns, and period-over-period comparisons
+- **Insights** — overspend alerts, category breakdowns, and period-over-period comparisons (must exclude `type = 'transfer'` from every aggregate)
 - **Dashboard** — a single composed overview endpoint (balance, budgets, alerts, recent activity, trend)
 - **Receipt upload** — capture transactions from an uploaded receipt image/PDF via OCR (review-before-save)
 - **Email import** — ingest bank/transaction emails via IMAP polling into a review queue

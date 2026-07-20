@@ -53,6 +53,7 @@ psql -U postgres -d fintra_db -f database/05_simplify_users_soft_delete.sql
 psql -U postgres -d fintra_db -f database/06_add_oauth_to_users.sql
 psql -U postgres -d fintra_db -f database/07_create_categories_table.sql
 psql -U postgres -d fintra_db -f database/08_create_budgets_table.sql
+psql -U postgres -d fintra_db -f database/09_create_accounts_table.sql
 ```
 
 ## Architecture
@@ -74,32 +75,41 @@ psql -U postgres -d fintra_db -f database/08_create_budgets_table.sql
 **Request lifecycle:**
 
 1. `src/app.ts` (`createApp`) applies global middleware: helmet, CORS, JSON body parser, cookie-parser, request logger
-2. `src/register-routes.ts` mounts `/api/health`, `/api/auth`, `/api/users`, `/api/transactions`, `/api/categories`, `/api/budgets`, then `notFoundMiddleware` and `errorMiddleware` (always last)
+2. `src/register-routes.ts` mounts `/api/health`, `/api/auth`, `/api/users`, `/api/transactions`, `/api/accounts`, `/api/categories`, `/api/budgets`, then `notFoundMiddleware` and `errorMiddleware` (always last)
 3. Route → `validate(schema)` middleware (Zod, validates `body`/`params`/`query`/`cookies`) → `authenticate` middleware (JWT Bearer) → controller → service → repository
 
 **Error handling:** All custom errors extend `BaseError` (`src/error/custom-errors.ts`) with `statusCode`, `code` (from `ErrorCode` constants), `isOperational`, and optional `details[]`. The global `errorMiddleware` (`src/middlewares/error-middleware.ts`) catches them and formats the standard error response. Operational errors (user-facing) vs. non-operational errors (bugs/DB failures) are distinguished via `isOperational`.
 
 **API response format:** All responses use helpers from `src/utils/api-response.ts`:
+
 - `sendSuccess(res, data, message?)` — 200
 - `sendCreated(res, data, message?)` — 201
 - `sendNoContent(res)` — 204
 - `sendPaginated(res, data[], pagination, message?)` — 200 with pagination metadata
 - `sendError(res, code, message, statusCode, details?)` — used by error middleware
 
-**Validation schema convention:** Every `*.validation.ts` schema is a `z.object({ ... })` whose top-level keys are a subset of `{ body, params, query, cookies }` (matching what `validate()` parses). Access a request part via `schema.shape.body` etc. Query schemas that coerce (e.g. pagination) use `.default().transform().pipe()`, so their *input* side is strings. `validate(schema)` and `authenticate` are the two identifiable route middlewares (used e.g. by the OpenAPI generator to detect auth + pull schemas).
+**Validation schema convention:** Every `*.validation.ts` schema is a `z.object({ ... })` whose top-level keys are a subset of `{ body, params, query, cookies }` (matching what `validate()` parses). Access a request part via `schema.shape.body` etc. Query schemas that coerce (e.g. pagination) use `.default().transform().pipe()`, so their _input_ side is strings. `validate(schema)` and `authenticate` are the two identifiable route middlewares (used e.g. by the OpenAPI generator to detect auth + pull schemas).
 
 **Response envelope shapes** (`src/utils/api-response.ts`):
+
 - Success: `{ success: true, data, message? }`
 - Paginated: `{ success: true, data: [], pagination: { page, limit, total, totalPages, hasNextPage, hasPreviousPage }, message? }`
 - Error: `{ success: false, error: { code, message, details? } }`
 
 **Endpoint inventory** (all authenticated except auth's public endpoints):
+
 - `GET /api/health` — public health check
 - Auth (`/api/auth`): `POST /register`, `POST /login`, `POST /google`, `POST /refresh` (public, rate-limited); `POST /logout`, `PATCH /password` (authenticated)
 - Users (`/api/users`): `GET /me`, `PUT /me`, `DELETE /me` — always scoped to `req.user.id`, no `:id` param
 - Transactions (`/api/transactions`): `GET /summary`, `GET /summary/date-range`, `GET /summary/categories`, `GET /trend/monthly`, then CRUD `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id` — analytics routes registered before `/:id` to avoid param conflicts
+- Accounts (`/api/accounts`): `GET /` (`?includeArchived=`), `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id` (archives — soft delete)
 - Categories (`/api/categories`): `GET /`, `POST /`, `DELETE /:id`
 - Budgets (`/api/budgets`): `GET /progress`, `GET /`, `POST /`, `GET /:id/progress`, `GET /:id`, `PUT /:id`, `DELETE /:id`
+
+**Accounts, transfers and balances** (two rules any new aggregate must follow):
+
+- **A `transfer` is neither income nor spend.** `transactions.type` is `income | expense | transfer`; a transfer is a _single_ row with `account_id` (source) + `to_account_id` (destination) and always a NULL `category_id`, enforced by `chk_transactions_transfer_shape`. **Every aggregate over `transactions` must exclude `type = 'transfer'`** or it will double-count. The existing summary/trend queries do this implicitly via `FILTER (WHERE type = 'income'|'expense')`, and `budget.repository.ts`'s spend query via `type = 'expense'`; `getCategorySummary` needs the explicit `AND t.type <> 'transfer'` it now carries.
+- **Account balances are derived, never stored.** There is no `accounts.balance` column: balance = `initial_balance` + movements, computed on read (the `movements` CTE in `AccountRepository.findAllForUser`, or `BALANCE_EXPRESSION` for single rows). Don't add a cached balance column — it would need multi-statement DB transactions the repo layer doesn't use anywhere. Note `/api/transactions/summary`'s `balance` (income − expense) is a _different number_ from the sum of account balances (which also includes opening balances).
 
 **Auth flow:** Access token (JWT, short-lived) in `Authorization: Bearer` header; refresh token stored in HttpOnly cookie (`refresh_token`). `POST /api/auth/refresh` rotates both tokens. `POST /api/auth/logout` revokes the refresh token in DB and clears the cookie.
 
